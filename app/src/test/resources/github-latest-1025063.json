@@ -1,0 +1,6 @@
+{
+    "versionCode":  1025063,
+    "versionName":  "1.0.1025063",
+    "apkUrl":  "https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/download/v1.0.1025063/Evans-HAKiosk.apk",
+    "releaseNotes":  "Fix MQTT availability replay and single-client ownership; keep Home Assistant live while idle; add automatic dashboard-view selection and return-to-home; make PIN escape configurable and pass touches through; add reload diagnostics and GitHub update feed."
+}

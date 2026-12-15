@@ -1,0 +1,26 @@
+package com.evans.hakiosk
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MqttStateCacheTest {
+    @Test fun reconnectAndBirthAlwaysStartWithRetainedOnlineAndReplayUnchangedStates() {
+        val cache = MqttStateCache()
+        cache.update("screen", "ON"); cache.update("battery", "80")
+        repeat(3) {
+            val sent = mutableListOf<Triple<String, String, Boolean>>()
+            cache.replay { key, value, retained -> sent += Triple(key, value, retained) }
+            assertEquals(Triple("availability", "online", true), sent.first())
+            assertTrue(sent.contains(Triple("screen", "ON", true))); assertTrue(sent.contains(Triple("battery", "80", true)))
+            assertEquals(3, sent.size)
+        }
+        assertNull(cache.update("battery", "80"))
+        assertEquals("79", cache.update("battery", "79"))
+    }
+    @Test fun navigationPublishesPathOnlyAndNeverExceedsTextLimit() {
+        val cache = MqttStateCache()
+        assertEquals("/wall-tablet/home", cache.update("navigate", "https://ha.local/wall-tablet/home?secret=value#x"))
+        assertEquals(255, cache.update("navigate", "http://ha.local/" + "a".repeat(400))!!.length)
+        assertEquals(255, cache.update("last_crash", "x".repeat(400))!!.length)
+    }
+}

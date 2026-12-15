@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="amazon_overlay_packages">
+        <item>com.amazon.firelauncher</item>
+        <item>com.amazon.cloud9</item>
+        <item>com.amazon.dee.app</item>
+    </string-array>
+</resources>

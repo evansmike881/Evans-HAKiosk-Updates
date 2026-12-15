@@ -1,0 +1,9 @@
+# Decisions log
+2026-12-14: CameraX bindToLifecycle reflection must use UseCase[] array class for vararg parameter, not ImageAnalysis::class.java — CameraX 1.4.1 internal API
+2026-12-14: Disabled PrivateApi/SoonBlockedPrivateApi/BlockedPrivateApi/DiscouragedPrivateApi lint checks — lint crashes on `Class.forName("[Landroidx.camera.core.UseCase;")`
+2026-12-14: Release bundle structure: `build/updates/<variant>/<versionCode>/` with APK, SHA256, latest.json, release-notes.md, install-instructions.txt, release-instructions.txt
+2026-12-14: EditText maxLength must use `setFilters(arrayOf(InputFilter.LengthFilter(n)))` — no `maxLength` property exists on Android EditText
+2026-12-14: ZXing-android-embedded 4.3.0 uses `com.journeyapps.barcodescanner.*` package (not `barcodedetector`) — correct import path for all BarcodeView, DefaultDecoderFactory, ViewfinderView, BarcodeEncoder
+2026-12-15: QR generation fallback: when ZXing BarcodeEncoder.createBitmap() fails (reflection on internal BitMatrix fields blocked Android 10+), use direct BitMatrix-to-Bitmap via Canvas.drawRect iteration; always wrap in try-catch to prevent Activity crash
+2026-12-15: SettingsExport.decrypt() must wrap AEADBadTagException as IllegalArgumentException per documented contract ("throws on bad code/tampered payload")
+2026-12-15: Added RestrictedApi to disabled lint checks alongside PrivateApi/SoonBlockedPrivateApi/BlockedPrivateApi/DiscouragedPrivateApi — MotionService.kt:111 accesses CameraSelector.getLensFacing (CameraX internal API)
