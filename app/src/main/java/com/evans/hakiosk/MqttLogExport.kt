@@ -27,8 +27,8 @@ object MqttLogExport {
         return result
     }
 
-    /** Export logs as MQTT discovery chunks. Returns (totalChunks, sha256Hash) or null if rate-limited/exporting. */
-    fun exportLogs(context: Context): Pair<Int, String>? {
+    /** Export logs as MQTT discovery chunks. Returns (totalBytes, totalChunks, sha256Hash) or null if rate-limited/exporting. */
+    fun exportLogs(context: Context): Triple<Int, Int, String>? {
         if (!exporting.compareAndSet(false, true)) {
             PanelLog.i("Log export: another export already in progress")
             return null
@@ -52,7 +52,7 @@ object MqttLogExport {
             if (totalChunks > MAX_CHUNKS) {
                 PanelLog.i("Log export: truncated to $MAX_CHUNKS chunks (${redacted.length} chars)")
             }
-            Pair(clamped, sha256)
+            Triple(bytes.size, clamped, sha256)
         } catch (e: Exception) {
             exporting.set(false)
             PanelLog.i("Log export failed: ${e.message}")
@@ -98,7 +98,7 @@ object MqttLogExport {
         return if (bytes.isEmpty()) listOf("") else bytes.asList().chunked(CHUNK_SIZE).map { String(it.toByteArray(), Charsets.UTF_8) }
     }
 
-    @JvmStatic fun exportLogsForTest(): Pair<Int, String>? {
+    @JvmStatic fun exportLogsForTest(): Triple<Int, Int, String>? {
         if (!exporting.compareAndSet(false, true)) return null
         val now = System.currentTimeMillis()
         if (now - lastExportTime.get() < RATE_LIMIT_MS) { exporting.set(false); return null }
@@ -106,7 +106,7 @@ object MqttLogExport {
         try {
             val bytes = redact("", "").toByteArray(Charsets.UTF_8)
             val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            return Pair(0, sha256)
+            return Triple(0, 0, sha256)
         } catch (e: Exception) { exporting.set(false); return null }
     }
 

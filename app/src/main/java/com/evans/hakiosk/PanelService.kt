@@ -270,8 +270,8 @@ class PanelService : Service() {
     }
     private fun exportLogs() {
         val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); return }
-        val (totalChunks, sha256) = result
-        PanelLog.i("Log export: ${totalChunks} chunks, SHA-256 $sha256")
+        val (totalBytes, totalChunks, sha256) = result
+        PanelLog.i("Log export: ${totalBytes} bytes, ${totalChunks} chunks, SHA-256 $sha256")
         state("log_export_status", "exporting")
         val identity = store.mqttIdentity(config.deviceName)
         val prefix = "${identity.statePrefix}/log_export"
@@ -293,6 +293,13 @@ class PanelService : Service() {
                 } else {
                     state("log_export_status", "complete")
                     state("log_export_last_error", "")
+                    val complete = JSONObject().apply {
+                        put("total_bytes", totalBytes)
+                        put("chunk_count", chunks.size)
+                        put("sha256", sha256)
+                        put("timestamp", System.currentTimeMillis())
+                    }
+                    mqtt.publish("$prefix/complete", complete.toString())
                     PanelLog.i("Log export: published ${chunks.size} chunks to MQTT")
                 }
             }
