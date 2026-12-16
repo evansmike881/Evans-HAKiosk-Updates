@@ -70,6 +70,7 @@ class KioskApp : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             PanelDiagnostics.record(this, "crash: ${error.javaClass.simpleName}")
+            ExceptionTracker.record(error)
             try {
                 PanelLog.i("Fatal ${error.javaClass.simpleName}: ${error.message}")
                 var cause = error.cause; var depth = 0

@@ -195,6 +195,16 @@ class PanelService : Service() {
         state("last_crash", store.prefs.getString("last_crash", "None") ?: "None")
         publishViewState()
         if (!config.cameraEnabled) { state("motion", "OFF"); state("ambient_low", "OFF"); state("camera_status", "disabled") }
+        publishLastException()
+    }
+    private fun publishLastException() {
+        val summary = ExceptionTracker.shortSummary()
+        state("last_exception", summary)
+        if (summary.isNotEmpty()) try {
+            val identity = store.mqttIdentity(config.deviceName)
+            val attr = JSONObject(ExceptionTracker.attributes())
+            mqtt.publish("${identity.statePrefix}/last_exception/attributes", attr.toString())
+        } catch (_: Exception) { /* non-critical */ }
     }
     private fun save(cfg: Config) { cfg.validate(); store.config = cfg; config = cfg }
     fun command(key: String, payload: String) {
@@ -256,10 +266,10 @@ class PanelService : Service() {
                 "check_updates" -> updates.check()
                 "export_logs" -> exportLogs()
             }
-        } catch (e: Exception) { PanelLog.i("Rejected MQTT command $key: ${e.javaClass.simpleName}: ${e.message}") }
+        } catch (e: Exception) { PanelLog.i("Rejected MQTT command $key: ${e.javaClass.simpleName}: ${e.message}"); ExceptionTracker.record(e) }
     }
     private fun exportLogs() {
-        val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); state("log_export_last_error", Instant.now().toString()); return }
+        val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); return }
         val (totalChunks, sha256) = result
         PanelLog.i("Log export: ${totalChunks} chunks, SHA-256 $sha256")
         state("log_export_status", "exporting")
