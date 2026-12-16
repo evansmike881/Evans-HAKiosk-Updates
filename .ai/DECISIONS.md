@@ -1,4 +1,6 @@
 # Decisions log
+2026-12-16: agent memory migrated from ai/ to .ai/ per global AGENTS.md rules (already exists)
+2026-12-16: all Evans-HAKiosk-Updates repo tags point to single commit 938c39c — possible force-push or separate clone; archive from GitHub release used for local alignment
 2026-12-16: agent memory moved from ai/ to .ai/ — match global AGENTS.md rules
 2026-12-14: CameraX bindToLifecycle reflection must use UseCase[] array class for vararg parameter, not ImageAnalysis::class.java — CameraX 1.4.1 internal API
 2026-12-14: Disabled PrivateApi/SoonBlockedPrivateApi/BlockedPrivateApi/DiscouragedPrivateApi lint checks — lint crashes on `Class.forName("[Landroidx.camera.core.UseCase;")`

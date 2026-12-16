@@ -26,3 +26,4 @@
 [open] ISSUE-6 (P3) HA view fetch fails right after reconnect — "HA view fetch unavailable" 1s after network restore; retry when WebView/HA ready.
 [open] ISSUE-7 (P3) Check screen-dim config: automatic off after=0s — confirm 0s means disabled, not unset default.
 [open] FEATURE-1 (P1) Export full verbose logs over HA MQTT — advertise button/select/sensor via MQTT discovery; dump logs as chunks with SHA-256 verification; rate limit; redact passwords; write docs/mqtt-log-export.md with HA automation; tests for chunking, redaction, rate limiting.
+[open] REV-1 Updates repo tag 938c39c not in local history — all tags (v1.0.1025063 through v1.0.1028775) point to same commit; APK contents may not match release notes; needs investigation
