@@ -36,8 +36,10 @@ app/src/main/java/com/evans/hakiosk/
   MqttAlarms.kt          – Alarm-based reconnect backoff
   UpdateManager.kt       – GitHub releases update check/install
   UpdateHttp.kt          – APK download, certificate verification
-  PanelDiagnostics.kt    – Log rotation, export
-  Security.kt            – PIN hash, PBKDF2, network security
+   PanelDiagnostics.kt    – Log rotation, export
+   MqttLogExport.kt       – Chunked MQTT log export with SHA-256 integrity and password redaction
+   Security.kt            – PIN hash, PBKDF2, network security
+   app/src/test/java/com/evans/hakiosk/MqttLogExportTest.kt – Tests for chunking, redaction, rate limiting
    SettingsLayout.kt      – PIN Settings UI sections
    SettingsExport.kt      – Quick setup: AES-256-GCM encrypt/decrypt, deflate, EHK1 payload
    SettingsShareActivity.kt – QR display, setup code, save/share buttons
@@ -108,3 +110,18 @@ adb shell am broadcast -n com.evans.hakiosk/.RecoveryReceiver -a com.evans.hakio
 ```sh
 adb shell "am start -n com.evans.hakiosk/.MainActivity --es config_json '{\"dashboard\":\"http://homeassistant.local:8123\",\"mqttHost\":\"192.168.4.10\",\"mqttPort\":1883,\"mqttUser\":\"user\",\"mqttPassword\":\"pass\",\"pin\":\"987654\",\"idleSeconds\":60}'"
 ```
+
+## Build archive
+- Root: `build/updates/`
+- Channels: `debug/` and `release/`
+- Folder name: versionCode (e.g. `1028775`)
+- Contents: APK, SHA256, latest.json, release-notes.md, release-instructions.txt, install-instructions.txt, BUILD_INFO.md
+- Debug policy: archive builds that are installed on a device, shared, or asked for by the user
+- Build archive survives `gradlew clean` (root project has no clean task; only `:app:clean` exists); never delete `build/` by hand
+
+## Gotchas
+- Root project has **no** `clean` task (`task 'clean' not found in root project 'Evans-HAKiosk'`). Only `:app:clean` exists. `build/updates/` survives clean.
+- `scripts/check.sh` requires Git Bash on Windows; do not run via PowerShell or cmd directly.
+- All Evans-HAKiosk-Updates repo tags currently point to a single commit (`938c39c`); verify tag-to-commit mapping before trusting release provenance.
+
+## Key ADB commands
