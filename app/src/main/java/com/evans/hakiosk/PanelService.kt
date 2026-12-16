@@ -249,8 +249,28 @@ class PanelService : Service() {
                         .also { handler.postDelayed(it, seconds * 1000L) }
                 }
                 "check_updates" -> updates.check()
+                "export_logs" -> exportLogs()
             }
         } catch (e: Exception) { PanelLog.i("Rejected MQTT command $key: ${e.javaClass.simpleName}: ${e.message}") }
+    }
+    private fun exportLogs() {
+        val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); return }
+        val (totalChunks, sha256) = result
+        PanelLog.i("Log export: ${totalChunks} chunks, SHA-256 $sha256")
+        state("log_export_status", "exporting")
+        val identity = store.mqttIdentity(config.deviceName)
+        val prefix = "${identity.statePrefix}/log_export"
+        mqtt.publish("$prefix/config", JSONObject().apply {
+            put("name", "Log export config")
+            put("unique_id", identity.uniqueId("log_export_config"))
+            put("device", JSONObject().put("identifiers", JSONArray().put(identity.deviceIdentifier)).put("name", config.deviceName))
+            put("total_chunks", totalChunks)
+            put("sha256", sha256)
+        }.toString())
+        val chunks = MqttLogExport.getChunks(this)
+        chunks.forEachIndexed { i, chunk -> mqtt.publish("$prefix/chunk/$i", chunk) }
+        state("log_export_status", "complete")
+        PanelLog.i("Log export: published ${chunks.size} chunks to MQTT")
     }
     fun cancelPopup() { popupReturn?.let { handler.removeCallbacks(it) }; popupReturn = null; popupUntil = 0 }
     fun keepPopupAwake(): Boolean { if (popupUntil > SystemClock.elapsedRealtime()) { screen.scheduleIdle(); return true }; return false }

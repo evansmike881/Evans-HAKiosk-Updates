@@ -51,6 +51,11 @@ object MqttDiscovery {
         entity("sensor", "version", "App version", extras = JSONObject().put("entity_category", "diagnostic"))
         entity("button", "check_updates", "Check for updates", true)
         entity("sensor", "update_available", "Update available", extras = JSONObject().put("entity_category", "diagnostic"))
+        // Log export: button triggers async export; sensor shows status (exporting/idle/last_error)
+        entity("button", "export_logs", "Export logs", true,
+            JSONObject().put("icon", "mdi:download").put("enabled_by_default", false))
+        entity("sensor", "log_export_status", "Log export status",
+            extras = JSONObject().put("entity_category", "diagnostic").put("icon", "mdi:file-document"))
         return messages
     }
 }
