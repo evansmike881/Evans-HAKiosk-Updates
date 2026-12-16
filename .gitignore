@@ -8,3 +8,4 @@ signing-backup/
 .idea/
 *.iml
 version-counter.properties
+.kotlin/
