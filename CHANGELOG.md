@@ -6,6 +6,7 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ### Added
 - MQTT log export: new `export_logs` button and `log_export_status` sensor via MQTT discovery; PanelService handles export command with chunked SHA-256 verified transfer.
+- Log level select entity (INFO/DEBUG/VERBOSE) via MQTT discovery; PanelLog supports d()/v() methods for debug/verbose logging levels.
 
 ### Fixed
 - Crash handler now logs exception message, cause chain (10 deep), and top 15 stack frames synchronously before process dies.

@@ -23,3 +23,5 @@
 2026-12-16: Updated AGENTS.md path to D:\dev\Evans-HAKiosk, fixed gotchas, added DECISIONS entry; fixed UpdatesTest.CRLF fixture (REV-8); all checks pass
 2026-12-16: FEATURE-1-gap-1b complete — Triple(totalBytes,totalChunks,sha256) return type + `logs/dump/<id>/complete` MQTT message with total_bytes/chunk_count/sha256/timestamp (0a0fe3f); updated STATUS.md next steps
 2026-12-16: Fixed chunking (char boundaries, SHA-256 after truncation), topics (logs/dump/<id>/), removed test helpers, added reassembly/multi-byte/truncation/rate-limit tests; 3 fixes committed (3f6b6c8 + 99328c9)
+
+2026-12-16: FEATURE-1-gap-4 done â€” log level select entity (INFO/DEBUG/VERBOSE) via MQTT discovery + PanelLog d()/v() methods; all checks pass
