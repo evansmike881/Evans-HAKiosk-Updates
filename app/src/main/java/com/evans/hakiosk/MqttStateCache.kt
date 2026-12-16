@@ -2,6 +2,7 @@ package com.evans.hakiosk
 
 /** Deduplicate ordinary updates, but always replay availability and every state after reconnect/HA birth. */
 class MqttStateCache {
+    companion object { private const val MAX_SIZE = 50 }
     private val values = linkedMapOf<String, String>()
     fun update(key: String, value: String): String? {
         val normalized = when (key) {
@@ -11,6 +12,7 @@ class MqttStateCache {
         }
         if (values[key] == normalized) return null
         values[key] = normalized
+        while (values.size > MAX_SIZE) values.remove(values.keys.first())
         return normalized
     }
     fun replay(send: (String, String, Boolean) -> Unit) {

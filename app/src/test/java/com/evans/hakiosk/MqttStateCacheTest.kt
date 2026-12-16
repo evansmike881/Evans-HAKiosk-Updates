@@ -23,4 +23,14 @@ class MqttStateCacheTest {
         assertEquals(255, cache.update("navigate", "http://ha.local/" + "a".repeat(400))!!.length)
         assertEquals(255, cache.update("last_crash", "x".repeat(400))!!.length)
     }
+    @Test fun sizeCappedAtMaxWithOldestEvicted() {
+        val cache = MqttStateCache()
+        for (i in 1..60) cache.update("state$i", "v$i")
+        assertEquals(50, cache.size)
+        val sent = mutableListOf<String>()
+        cache.replay { key, _, _ -> sent += key }
+        assertFalse(sent.contains("state1"))
+        assertTrue(sent.contains("state60"))
+        assertTrue(sent.contains("state51"))
+    }
 }
