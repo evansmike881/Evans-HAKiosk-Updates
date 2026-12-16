@@ -10,7 +10,7 @@ FEATURE-1 remaining gaps + ISSUE-5/6/4 low-severity fixes.
 - check.sh passes: lint + 94 tests + debug build
 
 # In progress
-- Fix 2: topics — chunks to <statePrefix>/logs/dump/<export_id>/chunk/*, complete to <statePrefix>/logs/dump/<export_id>/complete, new export_id per export
+- None. Ready for context handoff after Fix 2 commit.
 
 # Next steps (numbered, concrete)
 1. FEATURE-1-gap-1e: fix MQTT topic paths — chunks → <statePrefix>/logs/dump/<id>/chunk/{seq}, complete → <statePrefix>/logs/dump/{id}/complete, generate export_id per export

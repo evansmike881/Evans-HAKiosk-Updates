@@ -278,7 +278,8 @@ class PanelService : Service() {
         PanelLog.i("Log export: ${totalBytes} bytes, ${totalChunks} chunks, SHA-256 $sha256${if (wasTruncated) " (truncated)" else ""}")
         state("log_export_status", "exporting")
         val identity = store.mqttIdentity(config.deviceName)
-        val prefix = "${identity.statePrefix}/log_export"
+        val exportId = java.util.UUID.randomUUID().toString()
+        val prefix = "${identity.statePrefix}/logs/dump/$exportId"
         mqtt.publish("$prefix/config", JSONObject().apply {
             put("name", "Log export config")
             put("unique_id", identity.uniqueId("log_export_config"))
@@ -291,13 +292,18 @@ class PanelService : Service() {
         val publishNext = object : Runnable {
             override fun run() {
                 if (idx < chunks.size) {
-                    mqtt.publish("$prefix/chunk/$idx", chunks[idx])
+                    mqtt.publish("$prefix/chunk/$idx", JSONObject().apply {
+                        put("export_id", exportId)
+                        put("seq", idx)
+                        put("lines", chunks[idx])
+                    }.toString())
                     idx++
                     handler.postDelayed(this, 50)
                 } else {
                     state("log_export_status", "complete")
                     state("log_export_last_error", "")
                     val complete = JSONObject().apply {
+                        put("export_id", exportId)
                         put("total_bytes", totalBytes)
                         put("chunk_count", chunks.size)
                         put("sha256", sha256)
