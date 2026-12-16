@@ -6,7 +6,7 @@ import org.junit.Test
 import java.nio.charset.Charset
 
 class MqttLogExportTest {
-    @Before fun resetRateLimit() { MqttLogExport.resetRateLimit() }
+    @Before fun resetRateLimit() { MqttLogExport.resetRateLimit(); MqttLogExport.resetExportingForTest() }
 
     @Test fun redactReturnsInputWhenNoPasswordProvided() {
         val input = "mqttPassword\":\"secret123\""
@@ -45,11 +45,11 @@ class MqttLogExportTest {
         val input = "password: secret123 retry password: secret123"
         val output = MqttLogExport.redact(input, "secret123")
         assertFalse(output.contains("secret123"))
-        assertEquals(2L, output.count("***REDACTED***"))
+        assertEquals(2L, output.split("***REDACTED***").size.toLong() - 1)
     }
 
     @Test fun redactHandlesEmptyPassword() {
-        val input = "mqttPassword\":\"\""
+        val input = "{\"mqttPassword\":\"\"}"
         val output = MqttLogExport.redact(input, "")
         // Empty password: regex still catches mqttPassword field
         assertTrue(output.contains("***REDACTED***"))

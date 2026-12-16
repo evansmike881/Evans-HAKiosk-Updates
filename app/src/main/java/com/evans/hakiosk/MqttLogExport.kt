@@ -21,7 +21,7 @@ object MqttLogExport {
         if (pwd.length >= 4) {
             result = result.replace(pwd, "***REDACTED***")
         }
-        result = Regex("""("mqttPassword"\s*:\s*)"[^"]+"""").replace(result) { match ->
+        result = Regex("""("mqttPassword"\s*:\s*)"[^"]*"""").replace(result) { match ->
             "${match.value.substringBefore('"')}\"***REDACTED***\""
         }
         return result
@@ -30,13 +30,13 @@ object MqttLogExport {
     /** Export logs as MQTT discovery chunks. Returns (totalChunks, sha256Hash) or null if rate-limited/exporting. */
     fun exportLogs(context: Context): Pair<Int, String>? {
         if (!exporting.compareAndSet(false, true)) {
-            PanelLog.w("Log export: another export already in progress")
+            PanelLog.i("Log export: another export already in progress")
             return null
         }
         val now = System.currentTimeMillis()
         if (now - lastExportTime.get() < RATE_LIMIT_MS) {
             exporting.set(false)
-            PanelLog.w("Log export: rate limited (${RATE_LIMIT_MS / 1000}s minimum between exports)")
+            PanelLog.i("Log export: rate limited (${RATE_LIMIT_MS / 1000}s minimum between exports)")
             return null
         }
         lastExportTime.set(now)
@@ -50,12 +50,12 @@ object MqttLogExport {
             val totalChunks = (bytes.size + CHUNK_SIZE - 1) / CHUNK_SIZE
             val clamped = minOf(totalChunks, MAX_CHUNKS)
             if (totalChunks > MAX_CHUNKS) {
-                PanelLog.w("Log export: truncated to $MAX_CHUNKS chunks (${redacted.length} chars)")
+                PanelLog.i("Log export: truncated to $MAX_CHUNKS chunks (${redacted.length} chars)")
             }
             Pair(clamped, sha256)
         } catch (e: Exception) {
             exporting.set(false)
-            PanelLog.e("Log export failed: ${e.message}")
+            PanelLog.i("Log export failed: ${e.message}")
             null
         }
     }
@@ -67,7 +67,7 @@ object MqttLogExport {
         val password = store.config?.mqttPassword
         val redacted = redact(raw, password)
         val bytes = redacted.toByteArray(Charsets.UTF_8)
-        return if (bytes.isEmpty()) listOf("") else bytes.asList().chunked(CHUNK_SIZE).map { String(it.toTypedArray(), Charsets.UTF_8) }
+        return if (bytes.isEmpty()) listOf("") else bytes.asList().chunked(CHUNK_SIZE).map { String(it.toByteArray(), Charsets.UTF_8) }
     }
 
     /** Get the SHA-256 hash of the current log content. */
@@ -82,6 +82,9 @@ object MqttLogExport {
     /** Reset rate limit (for testing or manual override). */
     fun resetRateLimit() { lastExportTime.set(0L) }
 
+    /** Reset exporting flag (for testing). */
+    @JvmStatic fun resetExportingForTest() { exporting.set(false) }
+
     /** Check if currently exporting. */
     fun isExporting(): Boolean = exporting.get()
 
@@ -92,7 +95,7 @@ object MqttLogExport {
     @JvmStatic fun getChunksForTest(text: String, password: String): List<String> {
         val redacted = redact(text, password)
         val bytes = redacted.toByteArray(Charsets.UTF_8)
-        return if (bytes.isEmpty()) listOf("") else bytes.asList().chunked(CHUNK_SIZE).map { String(it.toTypedArray(), Charsets.UTF_8) }
+        return if (bytes.isEmpty()) listOf("") else bytes.asList().chunked(CHUNK_SIZE).map { String(it.toByteArray(), Charsets.UTF_8) }
     }
 
     @JvmStatic fun exportLogsForTest(): Pair<Int, String>? {
