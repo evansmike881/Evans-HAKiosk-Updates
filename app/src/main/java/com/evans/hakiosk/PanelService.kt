@@ -195,7 +195,26 @@ class PanelService : Service() {
         state("log_level", config.logLevel)
         state("open_page", MainActivity.current?.dashboardUrl ?: desiredUrl ?: config.dashboard)
         state("return_home_after", config.returnHomeSeconds.toString())
-        state("last_crash", store.prefs.getString("last_crash", "None") ?: "None")
+        val crashClass = store.lastCrashClass
+        val crashMsg = store.lastCrashMessage
+        val crashTs = store.lastCrashTimestamp
+        if (crashClass != null && crashTs > 0L) {
+            state("last_crash", "${crashClass}: ${crashMsg?.take(100) ?: ""}")
+            val identity = store.mqttIdentity(config.deviceName)
+            val tsAttr = java.time.Instant.ofEpochMilli(crashTs).toString()
+            mqtt.publish("${identity.statePrefix}/last_crash/attributes", JSONObject().apply {
+                put("timestamp", tsAttr)
+                put("exception_class", crashClass)
+                put("message", crashMsg ?: "")
+            }.toString())
+        } else {
+            state("last_crash", "None")
+            if (_mqtt != null) {
+                val identity = store.mqttIdentity(config.deviceName)
+                mqtt.publish("${identity.statePrefix}/last_crash/attributes", JSONObject().put("timestamp", "").put("exception_class", "").put("message", "").toString())
+            }
+        }
+        state("log_export_status", "idle")
         publishViewState()
         if (!config.cameraEnabled) { state("motion", "OFF"); state("ambient_low", "OFF"); state("camera_status", "disabled") }
         publishLastException()

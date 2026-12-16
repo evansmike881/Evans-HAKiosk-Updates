@@ -89,4 +89,14 @@ class MqttDiscoveryTest {
         assertEquals(3, options.length())
         assertEquals("INFO", options.getString(0)); assertEquals("DEBUG", options.getString(1)); assertEquals("VERBOSE", options.getString(2))
     }
+    @Test fun logExportButtonAndStatusSensorAreDiscovered() {
+        val messages = MqttDiscovery.messages(identity, "Kitchen", "1.0")
+        val button = messages.single { it.payload.getString("unique_id") == identity.uniqueId("export_logs") }.payload
+        assertEquals("Export logs", button.getString("name"))
+        assertEquals("${identity.statePrefix}/export_logs/set", button.getString("command_topic"))
+        assertTrue(button.has("icon"))
+        val sensor = messages.single { it.payload.getString("unique_id") == identity.uniqueId("log_export_status") }.payload
+        assertEquals("Log export status", sensor.getString("name"))
+        assertFalse(sensor.has("command_topic"))
+    }
 }
