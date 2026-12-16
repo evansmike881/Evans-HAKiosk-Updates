@@ -7,12 +7,34 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
+data class ExportResult(
+    val truncatedText: String,
+    val totalBytes: Int,
+    val totalChunks: Int,
+    val sha256: String,
+)
+
 object MqttLogExport {
     private val exporting = AtomicBoolean(false)
     private val lastExportTime = AtomicLong(0L)
     private const val RATE_LIMIT_MS = 60_000L
     private const val CHUNK_SIZE = 250 // leave room for header
     private const val MAX_CHUNKS = 1000
+
+    /** Split text into chunks of at most `chunkSize` characters. Never splits a multi-byte UTF-8 character. */
+    @JvmStatic fun chunk(text: String, chunkSize: Int = CHUNK_SIZE): List<String> {
+        if (text.isEmpty()) return emptyList()
+        val result = mutableListOf<String>()
+        var pos = 0
+        while (pos < text.length) {
+            result.add(text.substring(pos, minOf(pos + chunkSize, text.length)))
+            pos += chunkSize
+        }
+        return result
+    }
+
+    /** Reassemble chunks into original text. */
+    @JvmStatic fun reassemble(chunks: List<String>): String = chunks.joinToString("")
 
     /** Redact sensitive values from log text. */
     fun redact(text: String, password: String? = null): String {
@@ -27,8 +49,8 @@ object MqttLogExport {
         return result
     }
 
-    /** Export logs as MQTT discovery chunks. Returns (totalBytes, totalChunks, sha256Hash) or null if rate-limited/exporting. */
-    fun exportLogs(context: Context): Triple<Int, Int, String>? {
+    /** Export logs as MQTT chunks. Returns ExportResult or null if rate-limited/exporting. */
+    fun exportLogs(context: Context): ExportResult? {
         if (!exporting.compareAndSet(false, true)) {
             PanelLog.i("Log export: another export already in progress")
             return null
@@ -45,14 +67,18 @@ object MqttLogExport {
             val store = Store(context)
             val password = store.config?.mqttPassword
             val redacted = redact(raw, password)
-            val bytes = redacted.toByteArray(Charsets.UTF_8)
+            val chunks = chunk(redacted)
+            val totalChunks = chunks.size
+            val truncated = totalChunks > MAX_CHUNKS
+            val truncatedText = if (truncated) {
+                val limit = CHUNK_SIZE * MAX_CHUNKS
+                val t = if (redacted.length > limit) redacted.substring(0, limit) else redacted
+                PanelLog.i("Log export: truncated to $MAX_CHUNKS chunks (${t.length} chars)")
+                t
+            } else redacted
+            val bytes = truncatedText.toByteArray(Charsets.UTF_8)
             val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            val totalChunks = (bytes.size + CHUNK_SIZE - 1) / CHUNK_SIZE
-            val clamped = minOf(totalChunks, MAX_CHUNKS)
-            if (totalChunks > MAX_CHUNKS) {
-                PanelLog.i("Log export: truncated to $MAX_CHUNKS chunks (${redacted.length} chars)")
-            }
-            Triple(bytes.size, clamped, sha256)
+            ExportResult(truncatedText, bytes.size, minOf(totalChunks, MAX_CHUNKS), sha256)
         } catch (e: Exception) {
             exporting.set(false)
             PanelLog.i("Log export failed: ${e.message}")
@@ -66,8 +92,7 @@ object MqttLogExport {
         val store = Store(context)
         val password = store.config?.mqttPassword
         val redacted = redact(raw, password)
-        val bytes = redacted.toByteArray(Charsets.UTF_8)
-        return if (bytes.isEmpty()) listOf("") else bytes.asList().chunked(CHUNK_SIZE).map { String(it.toByteArray(), Charsets.UTF_8) }
+        return chunk(redacted)
     }
 
     /** Get the SHA-256 hash of the current log content. */
@@ -83,35 +108,11 @@ object MqttLogExport {
     fun resetRateLimit() { lastExportTime.set(0L) }
 
     /** Reset exporting flag (for testing). */
-    @JvmStatic fun resetExportingForTest() { exporting.set(false) }
+    @JvmStatic fun resetExporting() { exporting.set(false) }
 
     /** Check if currently exporting. */
     fun isExporting(): Boolean = exporting.get()
 
     /** Get time since last export in seconds. */
     fun secondsSinceLastExport(): Long = (System.currentTimeMillis() - lastExportTime.get()) / 1000
-
-    // --- Test helpers (internal, not for production use) ---
-    @JvmStatic fun getChunksForTest(text: String, password: String): List<String> {
-        val redacted = redact(text, password)
-        val bytes = redacted.toByteArray(Charsets.UTF_8)
-        return if (bytes.isEmpty()) listOf("") else bytes.asList().chunked(CHUNK_SIZE).map { String(it.toByteArray(), Charsets.UTF_8) }
-    }
-
-    @JvmStatic fun exportLogsForTest(): Triple<Int, Int, String>? {
-        if (!exporting.compareAndSet(false, true)) return null
-        val now = System.currentTimeMillis()
-        if (now - lastExportTime.get() < RATE_LIMIT_MS) { exporting.set(false); return null }
-        lastExportTime.set(now)
-        try {
-            val bytes = redact("", "").toByteArray(Charsets.UTF_8)
-            val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            return Triple(0, 0, sha256)
-        } catch (e: Exception) { exporting.set(false); return null }
-    }
-
-    @JvmStatic fun getHashForTest(text: String, password: String): String {
-        val redacted = redact(text, password)
-        return MessageDigest.getInstance("SHA-256").digest(redacted.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-    }
 }

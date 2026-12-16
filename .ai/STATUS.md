@@ -10,10 +10,10 @@ FEATURE-1 remaining gaps + ISSUE-5/6/4 low-severity fixes.
 - check.sh passes: lint + 94 tests + debug build
 
 # In progress
-- None. Handing off for next session.
+- Fix 2: topics — chunks to <statePrefix>/logs/dump/<export_id>/chunk/*, complete to <statePrefix>/logs/dump/<export_id>/complete, new export_id per export
 
 # Next steps (numbered, concrete)
-1. FEATURE-1-gap-1c: add chunk reassembly tests to MqttLogExportTest.kt — test total_bytes, chunk_count, sha256 fields in complete message + multi-byte UTF-8 split across chunks
+1. FEATURE-1-gap-1e: fix MQTT topic paths — chunks → <statePrefix>/logs/dump/<id>/chunk/{seq}, complete → <statePrefix>/logs/dump/{id}/complete, generate export_id per export
 2. FEATURE-1-gap-4: add log level select entity (INFO/DEBUG/VERBOSE) via MQTT discovery + command handler
 3. FEATURE-1-gap-5: write docs/mqtt-log-export.md with HA automation examples for chunk assembly + SHA-256 verification
 4. REL-1: device-test FEATURE-1 — enable MQTT discovery on Fire OS tablet, verify export_logs button entity + log_export_status sensor appear in HA, press export_logs, confirm chunks arrive at logs/dump/<id>/chunk/*, verify last_exception sensor state+attributes, assemble chunks with SHA-256

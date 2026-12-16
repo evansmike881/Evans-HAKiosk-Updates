@@ -270,8 +270,12 @@ class PanelService : Service() {
     }
     private fun exportLogs() {
         val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); return }
-        val (totalBytes, totalChunks, sha256) = result
-        PanelLog.i("Log export: ${totalBytes} bytes, ${totalChunks} chunks, SHA-256 $sha256")
+        val truncatedText = result.truncatedText
+        val totalBytes = result.totalBytes
+        val totalChunks = result.totalChunks
+        val sha256 = result.sha256
+        val wasTruncated = truncatedText.length < PanelLog.read().length
+        PanelLog.i("Log export: ${totalBytes} bytes, ${totalChunks} chunks, SHA-256 $sha256${if (wasTruncated) " (truncated)" else ""}")
         state("log_export_status", "exporting")
         val identity = store.mqttIdentity(config.deviceName)
         val prefix = "${identity.statePrefix}/log_export"
@@ -282,7 +286,7 @@ class PanelService : Service() {
             put("total_chunks", totalChunks)
             put("sha256", sha256)
         }.toString())
-        val chunks = MqttLogExport.getChunks(this)
+        val chunks = MqttLogExport.chunk(truncatedText)
         var idx = 0
         val publishNext = object : Runnable {
             override fun run() {
@@ -297,6 +301,7 @@ class PanelService : Service() {
                         put("total_bytes", totalBytes)
                         put("chunk_count", chunks.size)
                         put("sha256", sha256)
+                        put("truncated", wasTruncated)
                         put("timestamp", System.currentTimeMillis())
                     }
                     mqtt.publish("$prefix/complete", complete.toString())
