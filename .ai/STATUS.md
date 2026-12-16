@@ -1,23 +1,18 @@
 # Current goal
-Investigate timeline inconsistency around v1.0.1028775 release; align local archive with GitHub; tidy project per global AGENTS.md rules.
+Address FEATURE-1-gap-1: wire MqttLogExport into PanelService for MQTT log export; close the gap between shipped code and usable functionality.
 
 # Done recently
-- Release v1.0.1028775 published to GitHub at 10:19Z; APK downloaded and archived locally
-- Investigated version gap: all Updates repo tags point to single commit 938c39c (not in local history)
-- Verified 1028775 APK SHA256 matches release asset; no MqttLogExport class in either 1028775 or 1028147 APKs
-- Local origin/master at b488ffa (FEATURE-1); HEAD f59d81a not pushed
-- version-counter.properties: 1028832 (modified 11:12)
-- `.gitattributes` created and committed
+- CHANGELOG.md updated with sections for 1.0.1028775 and 1.0.1028147 (committed 6baeb30)
+- FEATURE-1-gap-1 logged in ISSUES.md (high): no callers of MqttLogExport.exportLogs() or getChunks() at b488ffa
+- RELEASED: v1.0.1028775 published to GitHub Updates repo at 2026-12-16T10:19Z; APK downloaded and archived in build/updates/release/1028775/
 
 # In progress
-- Project alignment: updating AGENTS.md with clean archive note, check.sh Git Bash requirement, Gotchas
-- CHANGELOG.md sections for 1028147 and 1028775 drafted but not yet approved
+- Next fix session: wire MqttLogExport into PanelService (MQTT command subscription or discovery button) so logs are actually exportable to Home Assistant
 
 # Next steps (numbered, concrete)
-1. Commit AGENTS.md updates (Build archive survives clean, check.sh Git Bash, Gotchas, folder map with MqttLogExport)
-2. Await CHANGELOG approval before adding release notes
-3. Address ISSUE-1a: improve crash handler logging (record e.message, cause chain, top ~15 frames)
+1. Wire MqttLogExport.exportLogs() into PanelService on MQTT message receipt or expose via a new discovery button entity
+2. Test on tablet with live HA environment
+3. Update CHANGELOG.md [Unreleased] with user-facing change when gap is closed
 
 # Open questions / blockers
-- v1.0.1028775 tag on GitHub Updates repo points to 938c39c which does not exist in local or origin history — possible force-push or separate clone; APK does not contain MqttLogExport despite release notes describing it
-- CHANGELOG.md sections for 1028147 and 1028775 pending user approval
+- UPDATE: 1028775 APK does contain MqttLogExport.kt string pool entries (offsets ~491738, ~757469) — code shipped but not reachable; no discovery entities for log export
