@@ -42,4 +42,17 @@ class ConfigTest {
         val named = cfg.copy(escapeCorner = "top-right", manualViews = "Home=/wall-panel/0\nLights=/wall-panel/lights", returnHomeSeconds = 0)
         named.validate(); assertEquals(named, Config.from(named.json()))
     }
+    @Test fun logLevelDefaultsInfoAndRoundTrips() {
+        val cfg = Config(mqttHost = "broker.local")
+        assertEquals("INFO", cfg.logLevel)
+        val withDebug = cfg.copy(logLevel = "DEBUG")
+        withDebug.validate(); assertEquals(withDebug, Config.from(withDebug.json()))
+    }
+    @Test fun logLevelRejectsInvalidValues() {
+        val base = Config(mqttHost = "broker.local")
+        listOf("TRACE", "warn", "ERROR", "").forEach { invalid ->
+            try { base.copy(logLevel = invalid).validate(); fail("Invalid log level '$invalid' accepted") }
+            catch (_: IllegalArgumentException) { }
+        }
+    }
 }

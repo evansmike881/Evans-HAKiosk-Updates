@@ -56,6 +56,9 @@ object MqttDiscovery {
             JSONObject().put("icon", "mdi:download").put("enabled_by_default", false))
         entity("sensor", "log_export_status", "Log export status",
             extras = JSONObject().put("entity_category", "diagnostic").put("icon", "mdi:file-document"))
+        entity("select", "log_level", "Log level", true,
+            JSONObject().put("options", JSONArray(listOf("INFO", "DEBUG", "VERBOSE")))
+                .put("entity_category", "config").put("icon", "mdi:format-list-numbered"))
         val lastExceptionAttrsTopic = "${identity.statePrefix}/last_exception/attributes"
         entity("sensor", "last_exception", "Last exception",
             extras = JSONObject().put("entity_category", "diagnostic").put("device_class", "timestamp")

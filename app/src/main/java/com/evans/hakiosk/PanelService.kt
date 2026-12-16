@@ -96,6 +96,7 @@ class PanelService : Service() {
     }
     override fun onCreate() {
         super.onCreate(); store = Store(this); config = store.config ?: Config()
+        PanelLog.setLogLevel(config.logLevel)
         returnDeadline = SystemClock.elapsedRealtime() + config.returnHomeSeconds * 1000L
         notificationChannel(this, "panel", "Wall panel connection")
         val n = notification(this, "panel", "Home Assistant connection active")
@@ -121,6 +122,7 @@ class PanelService : Service() {
     }
     fun reconfigure(newConfig: Config) {
         val old = config; config = newConfig; handler.removeCallbacks(abandonSetup)
+        PanelLog.setLogLevel(config.logLevel)
         if (old.dashboard != newConfig.dashboard) { cancelPopup(); desiredUrl = newConfig.dashboard; lastPath = DashboardRoutes.path(newConfig.dashboard) }
         refreshViews(); mqtt.configure(newConfig); screen.scheduleIdle(); touchForReturnHome(); publishSnapshot()
         if (old.dashboard != newConfig.dashboard) MainActivity.current?.refreshDashboardViews()
@@ -190,6 +192,7 @@ class PanelService : Service() {
         if (screen.lastTouch.isNotEmpty()) state("last_touch", screen.lastTouch)
         state("update_available", updates.availableState())
         state("navigate", config.dashboard)
+        state("log_level", config.logLevel)
         state("open_page", MainActivity.current?.dashboardUrl ?: desiredUrl ?: config.dashboard)
         state("return_home_after", config.returnHomeSeconds.toString())
         state("last_crash", store.prefs.getString("last_crash", "None") ?: "None")
@@ -265,6 +268,13 @@ class PanelService : Service() {
                 }
                 "check_updates" -> updates.check()
                 "export_logs" -> exportLogs()
+                "log_level" -> {
+                    require(payload in listOf("INFO", "DEBUG", "VERBOSE"))
+                    save(config.copy(logLevel = payload))
+                    PanelLog.setLogLevel(payload)
+                    state(key, payload)
+                    MainActivity.current?.savedControlsChanged(config)
+                }
             }
         } catch (e: Exception) { PanelLog.i("Rejected MQTT command $key: ${e.javaClass.simpleName}: ${e.message}"); ExceptionTracker.record(e) }
     }

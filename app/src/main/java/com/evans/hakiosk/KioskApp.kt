@@ -12,6 +12,10 @@ import java.util.concurrent.Executors
 object PanelLog {
     private lateinit var directory: File
     private val writer = Executors.newSingleThreadExecutor()
+    @Volatile private var _logLevel = 0 // INFO=0, DEBUG=1, VERBOSE=2
+    fun setLogLevel(level: String) {
+        _logLevel = when (level.uppercase()) { "DEBUG" -> 1; "VERBOSE" -> 2; else -> 0 }
+    }
     fun init(context: Context) {
         directory = File(context.filesDir, "logs").apply { mkdirs() }
         val legacy = File(directory, "panel.previous.log")
@@ -23,7 +27,7 @@ object PanelLog {
         writer.execute {
             synchronized(this) { try {
                 val current = File(directory, "panel.log")
-                val entry = "${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.UK).format(Date())} ${message.take(8192)}\n"
+                val entry = "${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.UK).format(Date())} [I] ${message.take(8192)}\n"
                 if (current.length() + entry.toByteArray(Charsets.UTF_8).size > 1024 * 1024) {
                     File(directory, "panel.4.log").delete()
                     for (index in 3 downTo 1) File(directory, "panel.$index.log").let { if (it.exists()) it.renameTo(File(directory, "panel.${index + 1}.log")) }
@@ -50,6 +54,38 @@ object PanelLog {
             }
         }
         return chunks.joinToString("").lineSequence().toList().takeLast(500).joinToString("\n")
+    }
+    fun d(message: String) {
+        if (_logLevel < 1) return
+        Log.d("Evans-HAKiosk", message)
+        writer.execute {
+            synchronized(this) { try {
+                val current = File(directory, "panel.log")
+                val entry = "${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.UK).format(Date())} [D] ${message.take(8192)}\n"
+                if (current.length() + entry.toByteArray(Charsets.UTF_8).size > 1024 * 1024) {
+                    File(directory, "panel.4.log").delete()
+                    for (index in 3 downTo 1) File(directory, "panel.$index.log").let { if (it.exists()) it.renameTo(File(directory, "panel.${index + 1}.log")) }
+                    current.renameTo(File(directory, "panel.1.log"))
+                }
+                current.appendText(entry)
+            } catch (_: Exception) { /* Logging must never stop kiosk recovery. */ } }
+        }
+    }
+    fun v(message: String) {
+        if (_logLevel < 2) return
+        Log.v("Evans-HAKiosk", message)
+        writer.execute {
+            synchronized(this) { try {
+                val current = File(directory, "panel.log")
+                val entry = "${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.UK).format(Date())} [V] ${message.take(8192)}\n"
+                if (current.length() + entry.toByteArray(Charsets.UTF_8).size > 1024 * 1024) {
+                    File(directory, "panel.4.log").delete()
+                    for (index in 3 downTo 1) File(directory, "panel.$index.log").let { if (it.exists()) it.renameTo(File(directory, "panel.${index + 1}.log")) }
+                    current.renameTo(File(directory, "panel.1.log"))
+                }
+                current.appendText(entry)
+            } catch (_: Exception) { /* Logging must never stop kiosk recovery. */ } }
+        }
     }
     fun export(context: Context): File = File(context.cacheDir, "logs/Evans-HAKiosk.log").apply {
         parentFile?.mkdirs(); writeText(read())
