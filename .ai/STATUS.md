@@ -1,23 +1,24 @@
 # Current goal
-Release v1.0.1028147 published, source code committed to GitHub.
+Investigate and fix P0 issues from 2026-12-16 on-device diagnostic logs: crash handler (ISSUE-1) and lock-task resume loop (ISSUE-2).
 
 # Done recently
-- scripts/check.sh created and verified (lint + tests + assembleDebug)
-- Fixed SettingsExportTest.kt:70 xor on Byte → convert to Int
-- Fixed SettingsExportTest.kt:115 take(4) for 5-char "EHK1:" header → take(5)
-- Fixed SettingsExport.decrypt() to wrap AEADBadTagException as IllegalArgumentException
-- Added RestrictedApi to disabled lint checks (MotionService.kt:111 CameraX internal API)
-- scripts/check.sh passes twice in a row from clean state
-- Initialized git repo, committed 72 files, pushed to evansmike881/Evans-HAKiosk
-- Published release v1.0.1028147 to evansmike881/Evans-HAKiosk-Updates
+- Release v1.0.1028147 published locally at build/updates/release/1028147/
+- AGENTS.md updated to global rules format; .ai/ memory files created
+- scripts/check.sh created (lint + tests + assembleDebug)
+- All prior issues from previous sessions resolved (QR crashes, motion camera binding, lint fixes)
+- MqttLogExport.kt: chunked MQTT log export with SHA-256 integrity, password redaction, rate limiting
+- MqttLogExportTest.kt with 17 tests covering redact, chunking, rate limiting, hashing
 
 # In progress
-- None
+- None (ready to begin ISSUE-1a: improve crash handler logging)
 
 # Next steps (numbered, concrete)
-1. Install on tablet: adb install -r app/build/outputs/apk/debug/app-debug.apk
-2. Verify QR generation works with the new fixes
-3. When ready for production: use release keystore and Prepare-Update.ps1
+1. Run scripts/check.sh to verify clean build
+2. Begin ISSUE-1a: improve crash handler logging (record e.message, cause chain, top ~15 frames in diagnostic log synchronously)
+3. Investigate ISSUE-2: Kiosk lock-task resume loop — check getLockTaskModeState() before startLockTask()
+4. Address remaining open issues from 2026-12-16 diagnostics (ISSUE-3 through ISSUE-7)
 
 # Open questions / blockers
+- ISSUE-1 source unknown: need device logs to identify crash origin (unregisterReceiver/unbindService race, CameraX lifecycle, wake-lock/PendingIntent misuse, invalid WindowManager/brightness values)
 - Debug-signed APK only; tablets with release-signed installation will reject it (signature mismatch)
+- Need production keystore for signed releases

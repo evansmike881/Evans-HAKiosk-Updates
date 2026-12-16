@@ -1,4 +1,5 @@
 # Decisions log
+2026-12-16: agent memory moved from ai/ to .ai/ — match global AGENTS.md rules
 2026-12-14: CameraX bindToLifecycle reflection must use UseCase[] array class for vararg parameter, not ImageAnalysis::class.java — CameraX 1.4.1 internal API
 2026-12-14: Disabled PrivateApi/SoonBlockedPrivateApi/BlockedPrivateApi/DiscouragedPrivateApi lint checks — lint crashes on `Class.forName("[Landroidx.camera.core.UseCase;")`
 2026-12-14: Release bundle structure: `build/updates/<variant>/<versionCode>/` with APK, SHA256, latest.json, release-notes.md, install-instructions.txt, release-instructions.txt
