@@ -57,6 +57,8 @@ class PanelService : Service() {
     private lateinit var updates: UpdateManager
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var destroyed = false
+    private var batteryReceiverRegistered = false
+    private var screenEventsReceiverRegistered = false
     private var previousBattery = ""
     private var previousCharging = ""
     private var popupReturn: Runnable? = null
@@ -101,7 +103,9 @@ class PanelService : Service() {
         instance = this
         screen = ScreenController(this); _mqtt = MqttConnection(this); updates = UpdateManager(this)
         refreshViews()
+        batteryReceiverRegistered = true
         registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        screenEventsReceiverRegistered = true
         registerReceiver(screenEvents, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(connectivity)
         if (store.config != null) {
@@ -318,8 +322,8 @@ class PanelService : Service() {
     }
     override fun onDestroy() {
         destroyed = true; mqtt.shutdown(); screen.close()
-        try { unregisterReceiver(battery) } catch (_: Exception) { /* already unregistered */ }
-        try { unregisterReceiver(screenEvents) } catch (_: Exception) { /* already unregistered */ }
+        if (batteryReceiverRegistered) { unregisterReceiver(battery); batteryReceiverRegistered = false }
+        if (screenEventsReceiverRegistered) { unregisterReceiver(screenEvents); screenEventsReceiverRegistered = false }
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(connectivity)
         stopService(Intent(this, MotionService::class.java)); handler.removeCallbacksAndMessages(null)
         instance = null; super.onDestroy()

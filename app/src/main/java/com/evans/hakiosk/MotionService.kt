@@ -26,6 +26,7 @@ class MotionService : LifecycleService() {
     private var detector = MotionDiff(10.0, 2)
     private var bound = false
     private var destroyed = false
+    private var clockReceiverRegistered = false
     private val motionOff = Runnable { PanelService.instance?.state("motion", "OFF") }
     private val scheduleChange = Runnable { reconcileSchedule() }
     private val clockChanges = object : BroadcastReceiver() {
@@ -33,6 +34,7 @@ class MotionService : LifecycleService() {
     }
     override fun onCreate() {
         super.onCreate()
+        clockReceiverRegistered = true
         registerReceiver(clockChanges, IntentFilter().apply { addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) })
         val config = Store(this).config ?: run { stopSelf(); return }
         running = this
@@ -135,7 +137,7 @@ class MotionService : LifecycleService() {
         destroyed = true; provider?.unbindAll(); handler.removeCallbacksAndMessages(null)
         getSystemService(AlarmManager::class.java).cancel(boundaryIntent())
         worker.shutdown()
-        try { unregisterReceiver(clockChanges) } catch (_: Exception) { /* already unregistered */ }
+        if (clockReceiverRegistered) { unregisterReceiver(clockChanges); clockReceiverRegistered = false }
         activeConfig = null
         PanelService.instance?.apply { state("motion", "OFF"); state("ambient_low", "OFF"); state("camera_status", "stopped") }
         super.onDestroy()
