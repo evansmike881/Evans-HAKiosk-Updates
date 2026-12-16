@@ -17,4 +17,5 @@ class MqttStateCache {
         send("availability", "online", true)
         values.toMap().forEach { (key, value) -> send(key, value, true) }
     }
+    val size: Int get() = values.size
 }

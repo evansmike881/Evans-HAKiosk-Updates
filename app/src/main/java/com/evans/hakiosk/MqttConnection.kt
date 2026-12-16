@@ -116,7 +116,10 @@ class MqttConnection(private val service: PanelService) {
                             if (!active()) return@post
                             connecting = false; failures = 0; cancelRetry()
                             PanelLog.i("MQTT connect-complete (reconnect=$reconnect); retained online and complete state replay")
-                            replaySession()
+                            if (client?.isConnected == true) {
+                                replaySession(); service.publishSnapshot()
+                                PanelLog.i("MQTT flushing ${states.size} cached states after reconnect")
+                            } else PanelLog.i("MQTT connectComplete but client not yet connected; deferring replay")
                             try { created.subscribe(arrayOf("$base/+/set", "homeassistant/status"), intArrayOf(1, 1)) }
                             catch (_: Exception) { PanelLog.i("MQTT subscriptions deferred after connection change") }
                             if (!validationMode) discovery()
@@ -180,7 +183,7 @@ class MqttConnection(private val service: PanelService) {
     private fun publish(key: String, value: String, retained: Boolean = true) {
         if (closing || stopped) return
         try { client?.takeIf { it.isConnected }?.publish("$base/$key", value.toByteArray(), 1, retained) }
-        catch (_: Exception) { PanelLog.i("MQTT publish deferred until reconnect") }
+        catch (_: Exception) { PanelLog.i("MQTT publish failed for $key") }
     }
     private fun replaySession() {
         states.replay(::publish)
@@ -201,11 +204,13 @@ class MqttConnection(private val service: PanelService) {
     }
     private fun publishDiscoveryNow(onlyDashboardView: Boolean) {
         val identity = store.mqttIdentity(service.config.deviceName)
+        var count = 0
         MqttDiscovery.messages(identity, service.config.deviceName, BuildConfig.VERSION_NAME, service.dashboardViews)
             .filter { !onlyDashboardView || it.payload.getString("unique_id") == identity.uniqueId("dashboard_view") }.forEach { message ->
-                try { client?.publish(message.topic, message.payload.toString().toByteArray(), 1, true) }
+                try { client?.publish(message.topic, message.payload.toString().toByteArray(), 1, false); count++ }
                 catch (_: Exception) { PanelLog.i("MQTT discovery publish deferred") }
             }
+        PanelLog.i("MQTT discovery published $count entities")
     }
     fun shutdown() = synchronized(this) {
         if (destroyed) return@synchronized
