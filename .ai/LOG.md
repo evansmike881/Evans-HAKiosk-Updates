@@ -13,3 +13,4 @@
 2026-12-15: Fixed QR generation crash (ZXing encode 1x1 → auto-version); published release v1.0.1027794
  2026-12-15: Fixed QR crash round 2: BarcodeEncoder reflection fallback + FileProvider paths; prepared release v1.0.1028082 locally
 2026-12-15: scripts/check.sh created and verified; fixed xor type, header length, AEAD wrapping, RestrictedApi lint; build passes twice cleanly
+2026-12-15: Initialized git repo, committed 72 files, pushed to GitHub. Published release v1.0.1028147 to Evans-HAKiosk-Updates
