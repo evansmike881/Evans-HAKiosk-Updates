@@ -23,11 +23,13 @@ class UpdateManager(context: Context) {
     companion object {
         private val worker = Executors.newSingleThreadExecutor()
         private val busy = AtomicBoolean(false)
+    private val installing = AtomicBoolean(false)
     }
     fun latest(): Release? = try { store.prefs.getString("release", null)?.let { Release.parse(JSONObject(it)) } } catch (_: Exception) { null }
     fun availableState(): String = latest()?.let { if (it.code > BuildConfig.VERSION_CODE) "yes" else "no" } ?: "unknown"
     fun check(callback: ((String) -> Unit)? = null) {
         if (!busy.compareAndSet(false, true)) { callback?.invoke("An update operation is already running"); return }
+        if (installing.get()) { busy.set(false); callback?.invoke("An install is in progress; check after completion"); return }
         callback?.invoke("Checking…")
         val url = store.config?.updateUrl.orEmpty()
         worker.execute {
@@ -58,8 +60,9 @@ class UpdateManager(context: Context) {
         if (!activity.settingsAuthenticated) return
         val release = latest() ?: return
         if (release.code <= BuildConfig.VERSION_CODE || !busy.compareAndSet(false, true)) return
+        installing.set(true)
         if (!KioskPolicy(c).owner && !c.packageManager.canRequestPackageInstalls()) {
-            busy.set(false)
+            busy.set(false); installing.set(false)
             activity.leaveLockTaskForSystemPrompt()
             activity.openSystemIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}")))
             callback("Allow updates from Evans-HAKiosk, then tap Install update again"); return
@@ -93,7 +96,7 @@ class UpdateManager(context: Context) {
                 val failure = "Install failed: ${UpdateHttp.failure(e)}"
                 PanelLog.i(failure)
                 main.post { callback(failure) }
-            } finally { busy.set(false) }
+            } finally { busy.set(false); installing.set(false) }
         }
     }
     @Suppress("DEPRECATION")

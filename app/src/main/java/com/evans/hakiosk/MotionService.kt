@@ -134,7 +134,8 @@ class MotionService : LifecycleService() {
         if (running === this) running = null
         destroyed = true; provider?.unbindAll(); handler.removeCallbacksAndMessages(null)
         getSystemService(AlarmManager::class.java).cancel(boundaryIntent())
-        worker.shutdown(); unregisterReceiver(clockChanges)
+        worker.shutdown()
+        try { unregisterReceiver(clockChanges) } catch (_: Exception) { /* already unregistered */ }
         activeConfig = null
         PanelService.instance?.apply { state("motion", "OFF"); state("ambient_low", "OFF"); state("camera_status", "stopped") }
         super.onDestroy()

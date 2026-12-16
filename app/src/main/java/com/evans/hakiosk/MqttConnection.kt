@@ -207,7 +207,7 @@ class MqttConnection(private val service: PanelService) {
         var count = 0
         MqttDiscovery.messages(identity, service.config.deviceName, BuildConfig.VERSION_NAME, service.dashboardViews)
             .filter { !onlyDashboardView || it.payload.getString("unique_id") == identity.uniqueId("dashboard_view") }.forEach { message ->
-                try { client?.publish(message.topic, message.payload.toString().toByteArray(), 1, false); count++ }
+                try { client?.publish(message.topic, message.payload.toString().toByteArray(), 1, true); count++ }
                 catch (_: Exception) { PanelLog.i("MQTT discovery publish deferred") }
             }
         PanelLog.i("MQTT discovery published $count entities")

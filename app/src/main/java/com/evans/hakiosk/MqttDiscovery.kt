@@ -56,6 +56,8 @@ object MqttDiscovery {
             JSONObject().put("icon", "mdi:download").put("enabled_by_default", false))
         entity("sensor", "log_export_status", "Log export status",
             extras = JSONObject().put("entity_category", "diagnostic").put("icon", "mdi:file-document"))
+        entity("sensor", "log_export_last_error", "Log export last error",
+            extras = JSONObject().put("entity_category", "diagnostic").put("device_class", "timestamp"))
         return messages
     }
 }

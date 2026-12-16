@@ -7,6 +7,7 @@ import android.net.*
 import android.os.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 
 class PanelService : Service() {
         companion object {
@@ -254,7 +255,7 @@ class PanelService : Service() {
         } catch (e: Exception) { PanelLog.i("Rejected MQTT command $key: ${e.javaClass.simpleName}: ${e.message}") }
     }
     private fun exportLogs() {
-        val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); return }
+        val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); state("log_export_last_error", Instant.now().toString()); return }
         val (totalChunks, sha256) = result
         PanelLog.i("Log export: ${totalChunks} chunks, SHA-256 $sha256")
         state("log_export_status", "exporting")
@@ -268,9 +269,21 @@ class PanelService : Service() {
             put("sha256", sha256)
         }.toString())
         val chunks = MqttLogExport.getChunks(this)
-        chunks.forEachIndexed { i, chunk -> mqtt.publish("$prefix/chunk/$i", chunk) }
-        state("log_export_status", "complete")
-        PanelLog.i("Log export: published ${chunks.size} chunks to MQTT")
+        var idx = 0
+        val publishNext = object : Runnable {
+            override fun run() {
+                if (idx < chunks.size) {
+                    mqtt.publish("$prefix/chunk/$idx", chunks[idx])
+                    idx++
+                    handler.postDelayed(this, 50)
+                } else {
+                    state("log_export_status", "complete")
+                    state("log_export_last_error", "")
+                    PanelLog.i("Log export: published ${chunks.size} chunks to MQTT")
+                }
+            }
+        }
+        handler.post(publishNext)
     }
     fun cancelPopup() { popupReturn?.let { handler.removeCallbacks(it) }; popupReturn = null; popupUntil = 0 }
     fun keepPopupAwake(): Boolean { if (popupUntil > SystemClock.elapsedRealtime()) { screen.scheduleIdle(); return true }; return false }
@@ -304,7 +317,9 @@ class PanelService : Service() {
         catch (e: Exception) { PanelLog.i("Fire OS blocked wake activity: ${e.javaClass.simpleName}") }
     }
     override fun onDestroy() {
-        destroyed = true; mqtt.shutdown(); screen.close(); unregisterReceiver(battery); unregisterReceiver(screenEvents)
+        destroyed = true; mqtt.shutdown(); screen.close()
+        try { unregisterReceiver(battery) } catch (_: Exception) { /* already unregistered */ }
+        try { unregisterReceiver(screenEvents) } catch (_: Exception) { /* already unregistered */ }
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(connectivity)
         stopService(Intent(this, MotionService::class.java)); handler.removeCallbacksAndMessages(null)
         instance = null; super.onDestroy()
