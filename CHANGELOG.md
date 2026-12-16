@@ -1,10 +1,23 @@
 # Changelog
 
-All notable changes to this project are versioned in `release-notes.md` and GitHub releases.
+Notable changes are recorded here. `release-notes.md` is the per-build input file for scripts/Prepare-Update.ps1.
 
 ## [Unreleased]
 
-## [1.0.1028082] – 2026-12-15
+## [1.0.1028775] - 2026-12-16
+
+### Added
+- Internal groundwork for exporting diagnostic logs over MQTT (not yet usable from Home Assistant).
+
+### Known issues
+- Not yet tested on the tablet (see REL-1).
+
+## [1.0.1028147] - 2026-12-15
+
+### Fixed
+- Settings export files are now encrypted correctly and can be imported again.
+
+## [1.0.1028082] - 2026-12-15
 
 ### Fixed
 
