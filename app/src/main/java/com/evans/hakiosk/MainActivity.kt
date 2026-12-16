@@ -46,6 +46,16 @@ class MainActivity : Activity() {
     private var dim: View? = null
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    private fun safeWorker(r: () -> Unit) {
+        worker.execute {
+            try { r() } catch (ex: Exception) {
+                val msg = "${ex.javaClass.simpleName}: ${ex.message}"
+                PanelLog.i("Worker exception: $msg")
+                ExceptionTracker.record(ex)
+                handler.post { if (!this@MainActivity.isDestroyed) Toast.makeText(this@MainActivity, "An error occurred. Check diagnostic logs.", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
     private var retries = 0
     private var retryPending = false
     private var pageFailed = false
@@ -607,9 +617,9 @@ class MainActivity : Activity() {
             val shareCard = ui.card(quickPage, "Share from this tablet")
             val shareCode = ui.note(shareCard, "")
             action(shareCard, "Generate share code") {
-                worker.execute {
+                safeWorker {
                     val cfg = store.config ?: Config()
-                    val pinHash = if (store.pin.isNotBlank()) PinHash.create(store.pin) else null
+                    val pinHash = if (store.pin.matches(Regex("[0-9]{4,12}"))) PinHash.create(store.pin) else null
                     val code = SettingsExport.generateSetupCode()
                     val payload = SettingsExport.encrypt(cfg, pinHash, code)
                     handler.post {
@@ -641,7 +651,7 @@ class MainActivity : Activity() {
             settingsDialogs.add(AlertDialog.Builder(this).setTitle("Evans-HAKiosk logs").setView(ScrollView(this).apply { addView(logs) }).setPositiveButton("Close", null).show())
         }
         if (!first) action(aboutCard, "Export diagnostic logs") {
-            worker.execute {
+            safeWorker {
                 val exported = runCatching { PanelLog.export(this) }
                 handler.post {
                     if (isDestroyed || !settingsAuthenticated) return@post
@@ -761,20 +771,21 @@ class MainActivity : Activity() {
         fun complete() {
             if (!urlOk || !mqttOk || failed || saving || generation != validationGeneration) return
             saving = true; cleanup()
-            worker.execute {
-                try {
-                    val hash = if (pin.isNotEmpty()) PinHash.create(pin) else store.pin
-                    if (generation != validationGeneration || isDestroyed || (!first && !settingsAuthenticated)) return@execute
-                    val previousUpdateUrl = store.config?.updateUrl
-                    store.pin = hash; store.config = cfg
-                    if (previousUpdateUrl != cfg.updateUrl) store.prefs.edit().remove("release").commit()
-                    handler.post {
-                        if (generation == validationGeneration && (first || settingsAuthenticated)) {
-                            PanelService.instance?.reconfigure(cfg)
-                            enterDashboard(first); startCameraFromForeground()
+            safeWorker {
+                if (generation == validationGeneration && !isDestroyed && (first || settingsAuthenticated)) {
+                    try {
+                        val hash = if (pin.isNotEmpty()) PinHash.create(pin) else store.pin
+                        val previousUpdateUrl = store.config?.updateUrl
+                        store.pin = hash; store.config = cfg
+                        if (previousUpdateUrl != cfg.updateUrl) store.prefs.edit().remove("release").commit()
+                        handler.post {
+                            if (generation == validationGeneration && (first || settingsAuthenticated)) {
+                                PanelService.instance?.reconfigure(cfg)
+                                enterDashboard(first); startCameraFromForeground()
+                            }
                         }
-                    }
-                } catch (_: Exception) { handler.post { saving = false; status("Unable to store configuration securely") } }
+                    } catch (_: Exception) { handler.post { saving = false; status("Unable to store configuration securely") } }
+                }
             }
         }
         probe.webViewClient = object : WebViewClient() {

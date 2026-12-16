@@ -32,4 +32,27 @@ class SecurityTest {
         assertEquals(300_000L, gate.lockedUntil)
         assertFalse(gate.attempt(false, 300_000)); assertEquals(1, gate.failures)
     }
+    @Test fun rejectEmptyPin() {
+        try { PinHash.create(""); fail("should throw") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("4")) }
+    }
+    @Test fun rejectTooShortPin() {
+        try { PinHash.create("1"); fail("should throw") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("4")) }
+        try { PinHash.create("123"); fail("should throw") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("4")) }
+    }
+    @Test fun rejectNonDigitPin() {
+        try { PinHash.create("12a4"); fail("should throw") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("digit")) }
+        try { PinHash.create("abc12345"); fail("should throw") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("digit")) }
+        try { PinHash.create("12 34"); fail("should throw") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("digit")) }
+    }
+    @Test fun acceptFourDigitPin() {
+        val hash = PinHash.create("0000")
+        assertNotNull(hash); assertTrue(PinHash.verify("0000", hash))
+    }
+    @Test fun acceptTwelveDigitPin() {
+        val hash = PinHash.create("123456789012")
+        assertNotNull(hash); assertTrue(PinHash.verify("123456789012", hash))
+    }
+    @Test fun rejectThirteenDigitPin() {
+        try { PinHash.create("1234567890123"); fail("should throw") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("12")) }
+    }
 }
