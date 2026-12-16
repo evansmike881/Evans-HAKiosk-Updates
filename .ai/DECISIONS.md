@@ -11,3 +11,4 @@
 2026-12-15: SettingsExport.decrypt() must wrap AEADBadTagException as IllegalArgumentException per documented contract ("throws on bad code/tampered payload")
 2026-12-15: Added RestrictedApi to disabled lint checks alongside PrivateApi/SoonBlockedPrivateApi/BlockedPrivateApi/DiscouragedPrivateApi — MotionService.kt:111 accesses CameraSelector.getLensFacing (CameraX internal API)
 2026-12-16: Project path changed from UNC to mapped drive Z:\; core.fileMode=false in this repo; never use git reset --hard
+2026-12-16: Project moved to local disk D:\dev\Evans-HAKiosk; removed Z:/UNC gotchas from AGENTS.md; added PowerShell UTF-16 and test data line-ending gotchas

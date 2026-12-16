@@ -59,7 +59,7 @@ res/
 # Full check
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
-The project is accessed via mapped drive Z:\ (UNC: \\192.168.4.229\html\!HA Addons\Evans-HAKiosk). Use `Z:\` for all commands; no `pushd` needed. `core.fileMode` is set to false in this repo.
+Project root: `D:\dev\Evans-HAKiosk`.
 Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
 Release APK: `app/build/outputs/apk/release/app-release.apk`
 
@@ -123,8 +123,8 @@ adb shell "am start -n com.evans.hakiosk/.MainActivity --es config_json '{\"dash
 - Root project has **no** `clean` task (`task 'clean' not found in root project 'Evans-HAKiosk'`). Only `:app:clean` exists. `build/updates/` survives clean.
 - `scripts/check.sh` requires Git Bash on Windows; do not run via PowerShell or cmd directly.
 - All Evans-HAKiosk-Updates repo tags currently point to a single commit (`938c39c`); verify tag-to-commit mapping before trusting release provenance.
-- Open the project via mapped drive `Z:\`, not the UNC path `\\192.168.4.229\html\!HA Addons\Evans-HAKiosk`. Gradle/Java tools may fail on UNC paths.
-- `core.fileMode` is set to false in this repo; do **not** rely on `git update-index --chmod=+x` for exec bits — use it explicitly when adding new executable scripts (`git update-index --chmod=+x <file>`).
 - Never use `git reset --hard` in this repo. It has been used to rewrite shared history; always ask before force operations.
+- Never write files with `>>` or `Out-File` in Windows PowerShell 5, it writes UTF-16; use the file edit tools or `Add-Content -Encoding utf8`.
+- Test data whose line endings matter must use `\r\n` escapes or be marked `-text` in `.gitattributes`.
 
 ## Key ADB commands

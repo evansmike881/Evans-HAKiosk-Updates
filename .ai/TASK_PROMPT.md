@@ -1,4 +1,4 @@
-Note: the project is now opened from the mapped drive Z:\ (\\192.168.4.229\html\!HA Addons\Evans-HAKiosk) instead of the UNC path, and core.fileMode is set to false for this repo. Use Z:\ for all commands (no pushd needed). Update AGENTS.md: project path, and Gotchas ("open via Z:, not the UNC path"; "core.fileMode=false, so change exec bits with git update-index --chmod=+x"; "never use git reset --hard"). Note it in .ai/DECISIONS.md. The FEATURE-1 follow-up changes were lost earlier (there is no Step 0 work): log it as REL-2 and redo it as part of FEATURE-1-gap-1.
+Note: the project root is `D:\dev\Evans-HAKiosk` on a local disk. Update AGENTS.md with the correct path and Gotchas. The FEATURE-1 follow-up changes were lost earlier (there is no Step 0 work): log it as REL-2 and redo it as part of FEATURE-1-gap-1.
 
 You are an autonomous engineer working on my Home Assistant kiosk app
 (Evans-HAKiosk, Android/Kotlin) in the current project folder. Follow my
