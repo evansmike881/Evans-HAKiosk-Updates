@@ -184,4 +184,25 @@ class MqttLogExportTest {
         assertTrue(hash1.isNotEmpty())
         assertTrue(hash2.isNotEmpty())
     }
+
+    @Test fun redactAppliesToLogcatFormattedContent() {
+        // Simulates logcat output with passwords that must be redacted
+        val logcatLine = "12-16 10:30:45.123 I/Evans-HAKiosk(1234): MQTT connect to 192.168.1.1:1883 with password secret123"
+        val jsonLine = "{\"mqttHost\":\"ha.local\",\"mqttPassword\":\"brokerPass\"}"
+        val input = "$logcatLine\n$jsonLine"
+        val output = MqttLogExport.redact(input, "secret123")
+        assertFalse(output.contains("secret123"))
+        assertTrue(output.contains("***REDACTED***"))
+        // mqttPassword JSON field also redacted (even with empty password for that pattern)
+        val outputJson = MqttLogExport.redact(jsonLine, "")
+        assertFalse(outputJson.contains("brokerPass"))
+        assertTrue(outputJson.contains("***REDACTED***"))
+    }
+
+    @Test fun redactHandlesPasswordSubstringInLogcatTag() {
+        // Password appears as part of a longer string in logcat tag format
+        val input = "12-16 10:30:45.123 D/Evans-HAKiosk(1234): auth with secret123token retry"
+        val output = MqttLogExport.redact(input, "secret123")
+        assertFalse(output.contains("secret123"))
+    }
 }

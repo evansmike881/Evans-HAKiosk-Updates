@@ -79,4 +79,14 @@ class MqttDiscoveryTest {
         assertEquals("s", payload("return_home_after").getString("unit_of_measurement"))
         assertEquals("diagnostic", payload("last_crash").getString("entity_category"))
     }
+    @Test fun logLevelSelectDiscoveryHasCorrectOptionsAndConfigEntityCategory() {
+        val messages = MqttDiscovery.messages(identity, "Kitchen", "1.0")
+        val select = messages.single { it.payload.getString("unique_id") == identity.uniqueId("log_level") }.payload
+        assertEquals("Log level", select.getString("name"))
+        assertEquals("${identity.statePrefix}/log_level/set", select.getString("command_topic"))
+        assertEquals("config", select.getString("entity_category"))
+        val options = select.getJSONArray("options")
+        assertEquals(3, options.length())
+        assertEquals("INFO", options.getString(0)); assertEquals("DEBUG", options.getString(1)); assertEquals("VERBOSE", options.getString(2))
+    }
 }

@@ -43,10 +43,11 @@ class MotionService : LifecycleService() {
         else startForeground(2, notification(this, "motion", "Local motion analysis · no images saved"))
         detector = MotionDiff(config.motionThreshold, config.motionHits, warmupPeriodMs = config.warmupPeriodMs)
         PanelLog.i("Camera exposure warmup: ${config.warmupPeriodMs}ms at startup and after darkness")
+        PanelLog.d("MotionService onCreate: cameraEnabled=${config.cameraEnabled} schedule=${config.cameraStart}-${config.cameraEnd}")
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             if (!destroyed) try { provider = future.get(); reconcileSchedule() }
-            catch (e: Exception) { status("error"); PanelLog.i("Fire OS CameraX provider unavailable: ${e.javaClass.simpleName}"); stopSelf() }
+            catch (e: Exception) { status("error"); PanelLog.i("Fire OS CameraX provider unavailable: ${e.javaClass.simpleName}"); PanelLog.v("  at ${e.stackTrace.joinToString("\n  at ")}"); stopSelf() }
         }, ContextCompat.getMainExecutor(this))
     }
     private fun status(value: String) { PanelService.instance?.state("camera_status", value) }
@@ -117,6 +118,7 @@ class MotionService : LifecycleService() {
                 bound = true
                 status("running")
                 PanelLog.i("Front camera bound to foreground-service lifecycle, 320x240 requested, analysis capped at 2fps; verify screen-off capture on Fire OS")
+            PanelLog.d("Camera bind: bound=$bound provider=${provider?.let { "ProcessCameraProvider" }}")
             } catch (e: Exception) {
                 val detail = when {
                     !hasCameraPermission() -> "CAMERA permission not granted"
@@ -125,6 +127,7 @@ class MotionService : LifecycleService() {
                 }
                 status("error")
                 PanelLog.i("Camera bind failed: $detail; cameras found: ${p.availableCameraInfos.size}")
+                PanelLog.v("  at ${e.stackTrace.joinToString("\n  at ")}")
                 stopSelf()
             }
         } catch (e: Exception) { status("error"); PanelLog.i("Camera bind failed: ${e.javaClass.simpleName}; check permission/front camera"); stopSelf() }
@@ -133,6 +136,7 @@ class MotionService : LifecycleService() {
     private fun hasCameraPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     override fun onDestroy() {
+        PanelLog.d("MotionService onDestroy: bound=$bound")
         if (running === this) running = null
         destroyed = true; provider?.unbindAll(); handler.removeCallbacksAndMessages(null)
         getSystemService(AlarmManager::class.java).cancel(boundaryIntent())

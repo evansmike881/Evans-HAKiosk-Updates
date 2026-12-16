@@ -21,9 +21,10 @@ class KioskPolicy(private val c: Context) {
     val level get() = if (owner) "3 · Device owner" else if (active) "2 · Device admin" else "1 · Basic"
     private inline fun attempt(name: String, block: () -> Unit) {
         try { block(); PanelLog.i("Policy applied: $name; verify Fire OS honours it") }
-        catch (e: Exception) { PanelLog.i("Fire OS policy unavailable: $name (${e.javaClass.simpleName})") }
+        catch (e: Exception) { PanelLog.i("Fire OS policy unavailable: $name (${e.javaClass.simpleName})"); PanelLog.v("  at ${e.stackTrace.joinToString("\n  at ")}") }
     }
     fun apply(activity: Activity) {
+        PanelLog.d("KioskPolicy apply: owner=$owner admin=$active level=${level}")
         if (owner) {
             attempt("lock-task allowlist") { dpm.setLockTaskPackages(admin, arrayOf(c.packageName)); dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE) }
             attempt("persistent HOME (if unsupported, lock-task remains the fallback)") {

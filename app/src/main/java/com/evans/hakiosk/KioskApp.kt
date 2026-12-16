@@ -16,6 +16,7 @@ object PanelLog {
     fun setLogLevel(level: String) {
         _logLevel = when (level.uppercase()) { "DEBUG" -> 1; "VERBOSE" -> 2; else -> 0 }
     }
+    fun getLogLevel(): Int = _logLevel
     fun init(context: Context) {
         directory = File(context.filesDir, "logs").apply { mkdirs() }
         val legacy = File(directory, "panel.previous.log")

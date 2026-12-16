@@ -1,7 +1,9 @@
 package com.evans.hakiosk
 
 import android.content.Context
+import java.io.BufferedReader
 import java.io.File
+import java.io.InputStreamReader
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
@@ -12,6 +14,7 @@ data class ExportResult(
     val totalBytes: Int,
     val totalChunks: Int,
     val sha256: String,
+    val logcatHeader: String? = null,
 )
 
 object MqttLogExport {
@@ -35,6 +38,21 @@ object MqttLogExport {
 
     /** Reassemble chunks into original text. */
     @JvmStatic fun reassemble(chunks: List<String>): String = chunks.joinToString("")
+
+    /** Capture app's logcat output bounded to last `maxLines` lines (default 500). Returns null on failure. */
+    @JvmStatic fun captureLogcat(context: Context, maxLines: Int = 500): String? {
+        val pid = android.os.Process.myPid()
+        return try {
+            val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "--pid", pid.toString()))
+            val reader = BufferedReader(InputStreamReader(process.inputStream))
+            val lines = mutableListOf<String>()
+            var line: String?
+            while (reader.readLine().also { line = it } != null) lines.add(line!!)
+            process.waitFor()
+            if (lines.size > maxLines) " [truncated to last $maxLines lines]" + lines.takeLast(maxLines).joinToString("\n")
+            else lines.joinToString("\n")
+        } catch (_: Exception) { null }
+    }
 
     /** Redact sensitive values from log text. */
     fun redact(text: String, password: String? = null): String {
@@ -62,23 +80,29 @@ object MqttLogExport {
             return null
         }
         lastExportTime.set(now)
+        val store = Store(context)
+        val password = store.config?.mqttPassword
+        val logcatContent = if (PanelLog.getLogLevel() >= 2) {
+            captureLogcat(context).let { lc ->
+                if (lc != null) " [app logcat pid=${android.os.Process.myPid()}]\n${redact(lc, password)}" else null
+            }
+        } else null
         return try {
             val raw = PanelLog.read()
-            val store = Store(context)
-            val password = store.config?.mqttPassword
-            val redacted = redact(raw, password)
-            val chunks = chunk(redacted)
+            val redactedLogs = redact(raw, password)
+            val textWithLogcat = logcatContent?.plus(redactedLogs) ?: redactedLogs
+            val chunks = chunk(textWithLogcat)
             val totalChunks = chunks.size
             val truncated = totalChunks > MAX_CHUNKS
             val truncatedText = if (truncated) {
                 val limit = CHUNK_SIZE * MAX_CHUNKS
-                val t = if (redacted.length > limit) redacted.substring(0, limit) else redacted
+                val t = if (textWithLogcat.length > limit) textWithLogcat.substring(0, limit) else textWithLogcat
                 PanelLog.i("Log export: truncated to $MAX_CHUNKS chunks (${t.length} chars)")
                 t
-            } else redacted
+            } else textWithLogcat
             val bytes = truncatedText.toByteArray(Charsets.UTF_8)
             val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            ExportResult(truncatedText, bytes.size, minOf(totalChunks, MAX_CHUNKS), sha256)
+            ExportResult(truncatedText, bytes.size, minOf(totalChunks, MAX_CHUNKS), sha256, logcatContent)
         } catch (e: Exception) {
             exporting.set(false)
             PanelLog.i("Log export failed: ${e.message}")

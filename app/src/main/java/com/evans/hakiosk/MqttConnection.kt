@@ -116,13 +116,16 @@ class MqttConnection(private val service: PanelService) {
                             if (!active()) return@post
                             connecting = false; failures = 0; cancelRetry()
                             PanelLog.i("MQTT connect-complete (reconnect=$reconnect); retained online and complete state replay")
+                            PanelLog.d("MQTT transport ready; broker=${transportConfig.mqttHost}:${transportConfig.mqttPort} tls=${transportConfig.mqttTls}")
                             if (client?.isConnected == true) {
                                 replaySession(); service.publishSnapshot()
-                                PanelLog.i("MQTT flushing ${states.size} cached states after reconnect")
-                            } else PanelLog.i("MQTT connectComplete but client not yet connected; deferring replay")
+                                PanelLog.d("MQTT flushing ${states.size} cached states after reconnect")
+                            } else PanelLog.d("MQTT connectComplete but client not yet connected; deferring replay")
                             try { created.subscribe(arrayOf("$base/+/set", "homeassistant/status"), intArrayOf(1, 1)) }
-                            catch (_: Exception) { PanelLog.i("MQTT subscriptions deferred after connection change") }
+                            catch (e: Exception) { PanelLog.i("MQTT subscriptions deferred after connection change") }
                             if (!validationMode) discovery()
+                            finishValidation(true)
+                            PanelLog.d("MQTT subscribe topics: $base/+/set homeassistant/status")
                             finishValidation(true)
                         } }
                         override fun connectionLost(cause: Throwable?) { post { if (active()) reconnect() } }
@@ -158,7 +161,7 @@ class MqttConnection(private val service: PanelService) {
                     if (!stopped && client === c && epoch == currentEpoch) { connecting = false; reconnect() }
                 } }
             })
-        } catch (e: Exception) { connecting = false; PanelLog.i("MQTT connection failed: ${e.javaClass.simpleName}"); reconnect() }
+        } catch (e: Exception) { connecting = false; PanelLog.i("MQTT connection failed: ${e.javaClass.simpleName}"); PanelLog.v("  at ${e.stackTrace.joinToString("\n  at ")}"); reconnect() }
     }
     private fun finishValidation(success: Boolean) {
         val callback = validationResult; validationResult = null; callback?.invoke(success)
@@ -170,14 +173,16 @@ class MqttConnection(private val service: PanelService) {
         failures++
         val delay = (1000L shl failures.coerceAtMost(8)).coerceAtMost(300_000)
         PanelLog.i("MQTT disconnected; retry in ${delay / 1000}s (attempt $failures)")
+        PanelLog.d("MQTT next reconnect at epoch=$epoch, stopped=$stopped, closing=$closing")
         cancelRetry(); handler.postDelayed(retry, delay)
         alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, reconnectIntent)
     }
-    fun networkAvailable() { cancelRetry(); connect() }
+    fun networkAvailable() { cancelRetry(); connect(); PanelLog.d("MQTT network restored; attempting connect") }
     fun publish(topic: String, payload: String) {
         if (closing || stopped) return
+        PanelLog.v("MQTT publish $topic (${payload.length} bytes)")
         try { client?.takeIf { it.isConnected }?.publish(topic, payload.toByteArray(), 1, true) }
-        catch (_: Exception) { PanelLog.i("MQTT publish failed for $topic") }
+            catch (e: Exception) { PanelLog.i("MQTT publish failed for $topic"); PanelLog.v("  at ${e.stackTrace.joinToString("\n  at ")}") }
     }
     fun state(key: String, value: String) { states.update(key, value)?.let { publish(key, it, true) } }
     private fun publish(key: String, value: String, retained: Boolean = true) {
@@ -186,12 +191,13 @@ class MqttConnection(private val service: PanelService) {
         catch (_: Exception) { PanelLog.i("MQTT publish failed for $key") }
     }
     private fun replaySession() {
+        PanelLog.d("MQTT replaying session states")
         states.replay(::publish)
         if (!validationMode) service.publishSnapshot()
     }
-    fun refreshDiscovery() { if (!closing && client?.isConnected == true && !validationMode) discovery() }
+    fun refreshDiscovery() { if (!closing && client?.isConnected == true && !validationMode) { PanelLog.d("MQTT refresh discovery"); discovery() } }
     fun refreshDashboardViews() {
-        if (!closing && client?.isConnected == true && !validationMode) discovery(onlyDashboardView = true)
+        if (!closing && client?.isConnected == true && !validationMode) { PanelLog.d("MQTT refresh dashboard_views discovery"); discovery(onlyDashboardView = true) }
     }
     private fun discovery(onlyDashboardView: Boolean = false) {
         if (destroyed || stopped || closing || validationMode || client?.isConnected != true) return
@@ -200,22 +206,25 @@ class MqttConnection(private val service: PanelService) {
         val delay = discoveryPublished?.let { (5000L - (SystemClock.elapsedRealtime() - it)).coerceAtLeast(0) }
             ?: kotlin.random.Random.nextLong(100, 501)
         discoveryQueued = true
+        PanelLog.d("MQTT discovery queued in ${delay}ms${if (onlyDashboardView) " (dashboard_view only)" else " (full)"}")
         handler.postDelayed(publishDiscovery, delay)
     }
     private fun publishDiscoveryNow(onlyDashboardView: Boolean) {
         val identity = store.mqttIdentity(service.config.deviceName)
+        PanelLog.d("MQTT discovery publishing${if (onlyDashboardView) " dashboard_view" else ""} entities for ${identity.deviceId}")
         var count = 0
         MqttDiscovery.messages(identity, service.config.deviceName, BuildConfig.VERSION_NAME, service.dashboardViews)
             .filter { !onlyDashboardView || it.payload.getString("unique_id") == identity.uniqueId("dashboard_view") }.forEach { message ->
                 try { client?.publish(message.topic, message.payload.toString().toByteArray(), 1, true); count++ }
-                catch (_: Exception) { PanelLog.i("MQTT discovery publish deferred") }
+                catch (e: Exception) { PanelLog.i("MQTT discovery publish deferred"); PanelLog.v("  topic=${message.topic} error=${e.javaClass.simpleName}: ${e.message}") }
             }
-        PanelLog.i("MQTT discovery published $count entities")
+        PanelLog.d("MQTT discovery published $count entities")
     }
     fun shutdown() = synchronized(this) {
         if (destroyed) return@synchronized
         destroyed = true; stopped = true; ++epoch; cancelRetry(); handler.removeCallbacksAndMessages(null)
         validationResult = null
+        PanelLog.d("MQTT shutdown: epoch=$epoch")
         val old = client; client = null
         transportWorker.execute { closeTransport(old) }
     }
