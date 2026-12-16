@@ -70,7 +70,15 @@ class KioskApp : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             PanelDiagnostics.record(this, "crash: ${error.javaClass.simpleName}")
-            try { PanelLog.i("Fatal ${error.javaClass.simpleName}; scheduling relaunch in 3s (Fire OS may defer alarms)") } catch (_: Exception) { }
+            try {
+                PanelLog.i("Fatal ${error.javaClass.simpleName}: ${error.message}")
+                var cause = error.cause; var depth = 0
+                while (cause != null && depth < 10) {
+                    PanelLog.i("  caused by ${cause.javaClass.simpleName}: ${cause.message}")
+                    cause = cause.cause; depth++
+                }
+                for (frame in error.stackTrace.take(15)) PanelLog.i("  at $frame")
+            } catch (_: Exception) { }
             val pi = PendingIntent.getActivity(this, 91, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val alarm = getSystemService(AlarmManager::class.java)
