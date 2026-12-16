@@ -4,6 +4,16 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+### Added
+- MQTT log export: new `export_logs` button and `log_export_status` sensor via MQTT discovery; PanelService handles export command with chunked SHA-256 verified transfer.
+
+### Fixed
+- Crash handler now logs exception message, cause chain (10 deep), and top 15 stack frames synchronously before process dies.
+- Kiosk lock-task resume loop: skip `startLockTask` when already locked; secondary guard in onResume() skips policy re-apply.
+- MQTT deferred publishes after connect: check client connected before replay, log flush count, non-retained discovery, entity count logging.
+- MqttStateCache bounded at 50 entries with oldest-first eviction on overflow.
+- MqttLogExport: fixed compilation errors (PanelLog.w/e missing, ByteArray chunking) and test failures (regex empty password, test isolation).
+
 ## [1.0.1028775] - 2026-12-16
 
 ### Added
