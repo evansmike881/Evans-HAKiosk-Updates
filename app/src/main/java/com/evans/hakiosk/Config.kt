@@ -123,6 +123,15 @@ class Store(context: Context) {
     var pin: String
         get() = prefs.getString("pin", "")!!
         set(value) { prefs.edit().putString("pin", value).commit() }
+    var lastCrashClass: String?
+        get() = prefs.getString("last_crash_class", null)
+        set(value) { prefs.edit().putString("last_crash_class", value).commit() }
+    var lastCrashMessage: String?
+        get() = prefs.getString("last_crash_message", null)
+        set(value) { prefs.edit().putString("last_crash_message", value).commit() }
+    var lastCrashTimestamp: Long
+        get() = prefs.getLong("last_crash_timestamp", 0L)
+        set(value) { prefs.edit().putLong("last_crash_timestamp", value).commit() }
     val deviceId: String get() = synchronized(identityLock) {
         prefs.getString("id", null) ?: MqttIdentity.newId().also {
             check(prefs.edit().putString("id", it).putBoolean("mqtt_legacy_discovery_topics", false).commit()) { "Could not persist tablet identity" }

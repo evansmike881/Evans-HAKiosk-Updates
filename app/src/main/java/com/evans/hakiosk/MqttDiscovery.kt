@@ -61,7 +61,7 @@ object MqttDiscovery {
                 .put("entity_category", "config").put("icon", "mdi:format-list-numbered"))
         val lastExceptionAttrsTopic = "${identity.statePrefix}/last_exception/attributes"
         entity("sensor", "last_exception", "Last exception",
-            extras = JSONObject().put("entity_category", "diagnostic").put("device_class", "timestamp")
+            extras = JSONObject().put("entity_category", "diagnostic")
                 .put("json_attributes_topic", lastExceptionAttrsTopic))
         return messages
     }

@@ -109,6 +109,10 @@ class KioskApp : Application() {
             PanelDiagnostics.record(this, "crash: ${error.javaClass.simpleName}")
             ExceptionTracker.record(error)
             try {
+                val store = Store(this)
+                store.lastCrashClass = error.javaClass.name
+                store.lastCrashMessage = error.message?.take(500) ?: ""
+                store.lastCrashTimestamp = System.currentTimeMillis()
                 PanelLog.i("Fatal ${error.javaClass.simpleName}: ${error.message}")
                 var cause = error.cause; var depth = 0
                 while (cause != null && depth < 10) {
