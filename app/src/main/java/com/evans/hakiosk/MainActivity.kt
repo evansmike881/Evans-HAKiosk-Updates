@@ -810,10 +810,15 @@ class MainActivity : Activity() {
         if (adbConfigLoading) return
         if (settingsOpen && store.config != null && !settingsAuthenticated && !pinVisible) { enterDashboard(false); showPin() }
         if (store.config != null && !settingsOpen) {
-            PanelLog.i("Resume: re-evaluating kiosk policy (${KioskPolicy(this).level})")
-            KioskPolicy(this).apply(this); kioskStarted = true; barsVisible = null; immersive()
-            if (PanelService.instance?.screen?.awake == true) showAwake()
-            startCameraFromForeground()
+            val am = getSystemService(android.app.ActivityManager::class.java)
+            if (am?.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE) {
+                PanelLog.i("Resume: lock task already active; skipping policy re-apply")
+            } else {
+                PanelLog.i("Resume: re-evaluating kiosk policy (${KioskPolicy(this).level})")
+                KioskPolicy(this).apply(this); kioskStarted = true; barsVisible = null; immersive()
+                if (PanelService.instance?.screen?.awake == true) showAwake()
+                startCameraFromForeground()
+            }
         }
         systemPrompt = false
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

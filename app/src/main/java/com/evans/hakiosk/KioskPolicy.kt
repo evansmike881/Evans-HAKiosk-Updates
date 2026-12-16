@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
 import android.app.admin.SystemUpdatePolicy
+import android.app.ActivityManager
 import android.content.*
 
 class AdminReceiver : DeviceAdminReceiver() {
@@ -34,7 +35,10 @@ class KioskPolicy(private val c: Context) {
             attempt("OTA window 02:00–04:00") { dpm.setSystemUpdatePolicy(admin, SystemUpdatePolicy.createWindowedInstallPolicy(120, 240)) }
             setAmazonHidden(true)
         } else PanelLog.i("Basic/admin kiosk: system screen-pinning confirmation and escape gestures remain available")
-        attempt("start lock task") { activity.startLockTask() }
+        val am = c.getSystemService(ActivityManager::class.java)
+        if (am?.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
+            attempt("start lock task") { activity.startLockTask() }
+        } else PanelLog.i("Lock task already active; skipping startLockTask")
     }
     fun setAmazonHidden(hidden: Boolean) {
         if (!owner) return
