@@ -123,6 +123,7 @@ adb shell "am start -n com.evans.hakiosk/.MainActivity --es config_json '{\"dash
 - Root project has **no** `clean` task (`task 'clean' not found in root project 'Evans-HAKiosk'`). Only `:app:clean` exists. `build/updates/` survives clean.
 - `scripts/check.sh` requires Git Bash on Windows; do not run via PowerShell or cmd directly.
 - All Evans-HAKiosk-Updates repo tags currently point to a single commit (`938c39c`); verify tag-to-commit mapping before trusting release provenance.
+- **Release repo:** Always use `-R evansmike881/Evans-HAKiosk-Updates` with `gh release`. The current working repo is `Evans-HAKiosk` — `gh release create` defaults to the local remote, so omitting `-R` publishes to the wrong repo.
 - Never use `git reset --hard` in this repo. It has been used to rewrite shared history; always ask before force operations.
 - Never write files with `>>` or `Out-File` in Windows PowerShell 5, it writes UTF-16; use the file edit tools or `Add-Content -Encoding utf8`.
 - Test data whose line endings matter must use `\r\n` escapes or be marked `-text` in `.gitattributes`.
