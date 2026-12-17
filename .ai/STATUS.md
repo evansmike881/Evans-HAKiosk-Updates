@@ -1,22 +1,24 @@
 # Session status – 2026-12-17 evening
 
-## RELEASED v1.0.1030315 (2026-12-17)
-https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030315
+## RELEASED v1.0.1030356 (2026-12-17)
+https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030356
 
 ### Changes in this release
-- MQTT: fixed tablet showing unavailable in HA after startup — `replaySession()` bound to wrong publish method (`::publish` instead of `::publishState`).
-- MQTT: discovery reliability — `maxInflight` increased from 10 to 64, added one-shot retry for failed discovery publishes.
-- Regression test `replayFirstKeyIsAvailabilityEnsuresPublishStateBindingNotBroken` in MqttStateCacheTest.
+- Log export getTail(): fixed empty tail attribute — `lastIndexOf('\n')` → `indexOf('\n')`. Tests rewritten to verify content.
+- MQTT replaySession(): fixed `states.replay(::publish)` binding to `::publishState` (bare root topics).
+- MQTT discovery reliability: `maxInflight` 10→64, one-shot retry for failed discovery publishes.
+- Regression test `replayFirstKeyIsAvailabilityEnsuresPublishStateBindingNotBroken`.
 
 ### Validation
+- scripts/check.sh: lint ✓, 132 unit tests 0 failures ✓, debug build ✓
 - assembleRelease: clean
 - SHA-256 verified on uploaded assets
 - Release published as Latest
 
-## Unreleased fix (not yet released)
-- getTail() empty tail bug — `lastIndexOf('\n')` → `indexOf('\n')`; rewrote content-aware tests. All checks pass. Needs device test on Fire OS.
+## Unreleased (not yet released)
+- None.
 
 ### Open questions / blockers
 - Device test on Fire OS tablet — verify entities appear as available after install (REL-1).
 - Junk cleanup from REV-10 left out per reviewer request; clear manually from HA after tablet update.
-- Device test for getTail() fix: re-test v1.0.1030315 log export, confirm 'Last log export' attributes.tail is non-empty (REV-11).
+- Device test for getTail() fix: re-test log export, confirm 'Last log export' attributes.tail is non-empty (REV-11).
