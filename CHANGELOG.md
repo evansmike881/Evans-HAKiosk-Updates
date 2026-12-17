@@ -4,6 +4,10 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+## [1.0.1030163] - 2026-12-17
+
+
+
 ## [1.0.1030099] - 2026-12-17
 
 ### Fixed

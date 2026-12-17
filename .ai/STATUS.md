@@ -1,12 +1,10 @@
 # Session status – 2026-12-17 evening
 
-## RELEASED v1.0.1030099 (2026-12-17)
-https://github.com/evansmike881/Evans-HAKiosk/releases/tag/v1.0.1030099
+## RELEASED v1.0.1030163 (2026-12-17)
+https://github.com/evansmike881/Evans-HAKiosk/releases/tag/v1.0.1030163
 
 ### Changes in this release
-- Share code PIN validation fix (safeWorker + regex guard)
-- last_crash sensor persistence across kiosk restarts
-- SecurityTest cases for PIN validation edge cases
+- No user-facing changes (empty Unreleased section). Version bump only.
 
 ## Next steps
 1. Device test REL-1 on Fire OS tablet — verify FEATURE-1 log export end-to-end

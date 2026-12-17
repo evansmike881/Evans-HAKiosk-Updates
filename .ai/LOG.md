@@ -32,3 +32,5 @@
 2026-12-16: Completed 4 fixes — ISSUE-1 safeWorker + PIN validation, FEATURE-1-gap-1f log_export_status discovery, last_crash persistence across restarts, executor audit (REV-n); 3 commits, all checks pass
 
 2026-12-17: released v1.0.1030099 to GitHub (https://github.com/evansmike881/Evans-HAKiosk/releases/tag/v1.0.1030099)
+
+2026-12-17: released v1.0.1030163 to GitHub (https://github.com/evansmike881/Evans-HAKiosk/releases/tag/v1.0.1030163)
