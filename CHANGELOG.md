@@ -4,6 +4,8 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+## [1.0.1030099] - 2026-12-17
+
 ### Fixed
 - Share code generation crash: validate PIN digits on UI thread before background work, wrap all worker tasks with safeWorker try-catch, guard against invalid/corrupted stored PIN
 - last_crash sensor now persists fatal crash data across kiosk restarts via Store fields; removed misleading device_class timestamp from last_exception sensor
