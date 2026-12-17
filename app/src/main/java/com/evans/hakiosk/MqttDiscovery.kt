@@ -16,7 +16,7 @@ object MqttDiscovery {
             val json = extras.put("name", name).put("unique_id", identity.uniqueId(key)).put("device", device)
                 .put("default_entity_id", identity.defaultEntityId(type, key))
                 .put("availability_topic", "${identity.statePrefix}/availability")
-            if (type != "button" && stateful) json.put("state_topic", "${identity.statePrefix}/$key")
+            if (type != "button" && stateful && !json.has("state_topic")) json.put("state_topic", "${identity.statePrefix}/$key")
             if (command) json.put("command_topic", "${identity.statePrefix}/$key/set").put("retain", false)
             messages += DiscoveryMessage(identity.discoveryTopic(type, key), json)
         }
