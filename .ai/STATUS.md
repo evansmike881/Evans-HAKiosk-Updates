@@ -1,28 +1,27 @@
-# Current goal
-FEATURE-1 complete (all gaps resolved). Next: device test REL-1, then ISSUE-5/6/4 low-severity fixes.
+# Session status – 2026-12-17 evening
 
-# Done recently
-- FEATURE-1-gap-4: log level select entity (INFO/DEBUG/VERBOSE) via MQTT discovery + command handler (34dc5d6)
-- FEATURE-1-gap-1b: logs/dump/<id>/complete message with total_bytes, chunk_count, sha256 (0a0fe3f)
-- Fix unregisterReceiver guards with per-receiver registered flags (0c7807a)
-- ExceptionTracker + last_exception sensor (state+attributes) (728e1c9)
-- Chunk pacing (50ms handler.postDelayed) to exportLogs() (ce4583d)
-- UpdatesTest.CRLF fixture fix (.gitattributes -text rule + restored CR bytes) (6b948a8) — REV-8
-- check.sh passes: lint + 94 tests + debug build
-- FEATURE-1-gap-4b: d()/v() calls at MQTT/camera/policy lifecycle; VERBOSE stack traces + logcat capture (redacted); discovery test — 33fb219
-- FEATURE-1-gap-5: docs/mqtt-log-export.md with two HA automation methods (MQTT listen, shell_command) — 1244ca6
+## Current goal
+Complete ISSUE-1 crash fix, FEATURE-1-gap-1f log_export_status discovery, last_crash persistence fix, and executor audit.
 
-# In progress
-- None. All FEATURE-1 gaps resolved.
+## Done recently
+- ISSUE-1: Added safeWorker() wrapper in MainActivity.kt — wraps worker.execute with try-catch, ExceptionTracker.record(), and Toast error display
+- ISSUE-1: Guarded validateAndSave complete() lambda with pre-check before PinHash.create; guarded share code generation with regex check on store.pin
+- ISSUE-1: Wrapped export diagnostic logs worker in safeWorker
+- ISSUE-1: Added 6 SecurityTest cases (empty/short/non-digit/valid4/valid12/too-long PIN)
+- FEATURE-1-gap-1f: Publish log_export_status "idle" on each snapshot; added discovery test for export_logs button + log_export_status sensor
+- FIX last_crash: Added lastCrashClass/message/Timestamp to Store (Config.kt); updated crash handler to persist to store; removed device_class timestamp from last_exception sensor
+- REV-n: Executor audit complete — all executors already guarded except the ones fixed in ISSUE-1
+- All checks pass: lint, unit tests, debug build
 
-# Next steps (numbered, concrete)
-1. REL-1: device-test FEATURE-1 on Fire OS tablet — set log_level to VERBOSE, enable MQTT discovery, verify export_logs button + log_export_status sensor in HA, press export_logs, confirm chunks at logs/dump/<id>/chunk/* with correct JSON (export_id, seq, lines), verify complete message SHA-256 matches reassembled text, test 60s rate-limit ("busy"), set log_level back to INFO
-2. ISSUE-5: update check timeout after network restore — add delay + exponential backoff in UpdateManager/UpdateHttp
-3. ISSUE-6: HA view fetch fails right after reconnect — retry when WebView/HA ready
-4. ISSUE-4: APK downloaded three times before install — log PackageInstaller status, prevent duplicate runs
-5. ISSUE-7: confirm screen-dim after=0s means disabled (check ScreenController.kt)
-6. REV-6: verify ScreenController wake lock acquire() on Fire OS (low priority)
-7. REV-7: fix WebView destroy thread-safety in MainActivity.kt:150 (low priority)
+## In progress
+- (none — all 4 fixes complete)
 
-# Open questions / blockers
+## Next steps
+1. Device test REL-1 on Fire OS tablet — verify FEATURE-1 log export end-to-end
+2. Push branch to origin and create PR for review
+3. ISSUE-5: update check timeout after network restore
+4. ISSUE-6: HA view fetch fails right after reconnect
+
+## Open questions / blockers
 - None currently
+

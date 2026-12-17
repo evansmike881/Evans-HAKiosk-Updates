@@ -26,3 +26,7 @@
 
 2026-12-16: FEATURE-1-gap-4 done — log level select entity (INFO/DEBUG/VERBOSE) via MQTT discovery + PanelLog d()/v() methods; all checks pass
 2026-12-16: FEATURE-1 gap-4b + gap-5 complete; 3 commits (33fb219, 1244ca6, c5c5bec); all gaps resolved, check.sh passes
+
+2026-12-16: released v1.0.1029517 to GitHub (https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1029517) — device-test release
+
+2026-12-16: Completed 4 fixes — ISSUE-1 safeWorker + PIN validation, FEATURE-1-gap-1f log_export_status discovery, last_crash persistence across restarts, executor audit (REV-n); 3 commits, all checks pass

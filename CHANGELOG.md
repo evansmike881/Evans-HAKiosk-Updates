@@ -4,6 +4,15 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+### Fixed
+- Share code generation crash: validate PIN digits on UI thread before background work, wrap all worker tasks with safeWorker try-catch, guard against invalid/corrupted stored PIN
+- last_crash sensor now persists fatal crash data across kiosk restarts via Store fields; removed misleading device_class timestamp from last_exception sensor
+
+### Added
+- SecurityTest cases for empty, too-short, non-digit, valid (4/12 digit), and too-long PIN validation
+
+## [1.0.1029517] - 2026-12-16
+
 ### Added
 - MQTT log export: new `export_logs` button and `log_export_status` sensor via MQTT discovery; PanelService handles export command with chunked SHA-256 verified transfer.
 - Log level select entity (INFO/DEBUG/VERBOSE) via MQTT discovery; PanelLog supports d()/v() methods for debug/verbose logging levels.
@@ -13,7 +22,7 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 - Kiosk lock-task resume loop: skip `startLockTask` when already locked; secondary guard in onResume() skips policy re-apply.
 - MQTT deferred publishes after connect: check client connected before replay, log flush count, non-retained discovery, entity count logging.
 - MqttStateCache bounded at 50 entries with oldest-first eviction on overflow.
-- MqttLogExport: fixed compilation errors (PanelLog.w/e missing, ByteArray chunking) and test failures (regex empty password, test isolation).
+- MqttLogExport: fixed compilation errors and test failures (regex empty password, test isolation).
 
 ## [1.0.1028775] - 2026-12-16
 
