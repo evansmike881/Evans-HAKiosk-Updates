@@ -8,7 +8,9 @@ import android.os.Looper
 import android.os.SystemClock
 import org.eclipse.paho.client.mqttv3.*
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** One transport owner, constructed once by PanelService. Validation uses this same client. */
 class MqttConnection(private val service: PanelService) {
@@ -178,11 +180,52 @@ class MqttConnection(private val service: PanelService) {
         alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, reconnectIntent)
     }
     fun networkAvailable() { cancelRetry(); connect(); PanelLog.d("MQTT network restored; attempting connect") }
-    fun publish(topic: String, payload: String) {
+    fun publish(topic: String, payload: String, retained: Boolean = true) {
         if (closing || stopped) return
         PanelLog.v("MQTT publish $topic (${payload.length} bytes)")
-        try { client?.takeIf { it.isConnected }?.publish(topic, payload.toByteArray(), 1, true) }
+        try { client?.takeIf { it.isConnected }?.publish(topic, payload.toByteArray(), 1, retained) }
             catch (e: Exception) { PanelLog.i("MQTT publish failed for $topic"); PanelLog.v("  at ${e.stackTrace.joinToString("\n  at ")}") }
+    }
+
+    /** Subscribe to <statePrefix>/logs/dump/#, clear every retained message under it, unsubscribe. */
+    fun clearOldExports(statePrefix: String): Int {
+        val c = client ?: return 0
+        if (!c.isConnected) return 0
+        val topic = "$statePrefix/logs/dump/#"
+        val topics = mutableSetOf<String>()
+        val latch = CountDownLatch(1)
+        val oldCb = c.callback
+        var msgCount = 0
+        c.setCallback(object : MqttCallbackExtended {
+            override fun connectComplete(reconnect: Boolean, serverURI: String?) {}
+            override fun connectionLost(cause: Throwable?) {}
+            override fun deliveryComplete(token: IMqttDeliveryToken?) {}
+            override fun messageArrived(t: String, m: MqttMessage) {
+                topics.add(t)
+                msgCount++
+                if (msgCount < 200) latch.countDown() else PanelLog.v("MQTT clearOldExports: dropping retained message at $t")
+            }
+        })
+        try {
+            handler.postDelayed({
+                if (latch.count > 0) latch.countDown()
+            }, 500)
+            c.subscribe(arrayOf(topic), intArrayOf(1))
+            latch.await(500, TimeUnit.MILLISECONDS)
+            var cleared = 0
+            for (t in topics) {
+                try { c.publish(t, ByteArray(0), 1, true) } catch (_: Exception) { }
+                cleared++
+            }
+            PanelLog.i("MQTT clearOldExports: cleared $cleared retained topic(s) under $statePrefix/logs/dump/")
+            return cleared
+        } catch (e: Exception) {
+            PanelLog.i("MQTT clearOldExports failed: ${e.javaClass.simpleName}")
+            return 0
+        } finally {
+            try { c.unsubscribe(topic) } catch (_: Exception) { }
+            c.setCallback(oldCb)
+        }
     }
     fun state(key: String, value: String) { states.update(key, value)?.let { publish(key, it, true) } }
     private fun publish(key: String, value: String, retained: Boolean = true) {
