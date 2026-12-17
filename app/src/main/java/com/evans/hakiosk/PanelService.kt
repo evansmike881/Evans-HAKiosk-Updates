@@ -337,7 +337,7 @@ class PanelService : Service() {
                     PanelLog.i("Log export: published ${chunks.size} chunks to MQTT")
                     val tail = MqttLogExport.getTail(truncatedText)
                     val stateTs = java.time.Instant.now().toString()
-                    mqtt.publish("${identity.statePrefix}/last_log_export/state", stateTs, false)
+                    mqtt.publish("${identity.statePrefix}/last_log_export/state", stateTs, true)
                     mqtt.publish("${identity.statePrefix}/last_log_export/attributes", JSONObject().apply {
                         put("export_id", exportId)
                         put("total_bytes", totalBytes)

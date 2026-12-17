@@ -13,14 +13,14 @@ https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030163
 ### Done
 - `MqttConnection.publish()` now takes `retained: Boolean = true` parameter (default kept for state topics).
 - All `logs/dump/*` messages published with `retained=false`.
-- `clearOldExports(statePrefix)`: subscribes to `<statePrefix>/logs/dump/#`, clears retained messages with empty payloads, unsubscribes. Uses 500ms timeout latch. Saves/restores transport callback.
-- "Last log export" MQTT discovery sensor: `device_class=timestamp`, state topic `${statePrefix}/last_log_export/state`, attributes topic `${statePrefix}/last_log_export/attributes`.
+- `clearOldExports(statePrefix)`: async cleanup using TopicCollector — subscribes to `<statePrefix>/logs/dump/#` and `<statePrefix>/log_export/#`, collects retained topics until 300 ms quiet (hard cap 3 s), unsubscribes, clears on worker thread. No callback swap; normal callback handles commands/connectionLost.
+- "Last log export" MQTT discovery sensor: `device_class=timestamp`, state topic `${statePrefix}/last_log_export/state` (retained), attributes topic `${statePrefix}/last_log_export/attributes` (retained).
 - `MqttLogExport.getTail(text)`: returns last 16,000 chars cut at a line boundary.
-- Tests added for `getTail()` and new sensor discovery payload.
+- Tests added for `getTail()`, new sensor discovery payload, and TopicCollector.
 - `entity()` helper in MqttDiscovery respects pre-set `state_topic` in extras.
 - Updated `.ai/ISSUES.md`, `.ai/LOG.md`, `CHANGELOG.md`.
 
-### Committed (7 commits)
+### Committed (8 commits)
 1. `MqttConnection.kt`: add `retained` param to `publish()`, merge duplicate overloads
 2. `MqttDiscovery.kt`: "Last log export" sensor discovery message
 3. `PanelService.kt`: `retained=false` for dump messages, `clearOldExports()`, sensor state/attributes post-export
@@ -28,6 +28,14 @@ https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030163
 5. Tests: `getTail()` and sensor discovery payload tests
 6. Fix: compilation errors (CountDownLatch generic, callback scope, syntax)
 7. Fix: entity() respects pre-set state_topic in extras
+8. Fix: getTail() const val + .ai memory updates
+
+### Committed (review round 2)
+9. `TopicCollector.kt`: new thread-safe collector with quiet-period detection (testable on JVM)
+10. `MqttConnection.kt`: rewrite clearOldExports() — async, no callback swap, dual patterns (logs/dump/# + log_export/#), worker-thread cleanup
+11. `PanelService.kt`: last_log_export/state and /attributes RETAINED=true
+12. Tests: TopicCollector unit tests
+13. ISSUES.md/STATUS.md: corrected device-test steps (HA button trigger, release build)
 
 ### Blocked
 - Device test on Fire OS tablet required to verify MQTT retained message behavior end-to-end.

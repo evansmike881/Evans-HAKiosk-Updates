@@ -37,3 +37,4 @@
 
 2026-12-17: Fixed log export: non-retained chunks/complete, clearOldExports() before each export, 'Last log export' sensor with attributes+tail, getTail() method, tests; 5 commits (773be75 d23c79e 832277c 21525c8 b60750d)
 2026-12-17: Fixed compilation errors (CountDownLatch generic, callback scope, syntax) + entity() state_topic override; 2 commits; all checks pass
+2026-12-17: Review round 2 fixes — TopicCollector.kt (new thread-safe collector with quiet-period detection), async clearOldExports() (no callback swap, dual patterns logs/dump/# + log_export/#, worker-thread cleanup), last_log_export/state+attributes RETAINED=true, 8 TopicCollector unit tests; corrected ISSUES/STATUS device-test steps (HA button trigger, release build); check.sh passes

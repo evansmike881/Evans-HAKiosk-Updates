@@ -134,6 +134,12 @@ class MqttConnection(private val service: PanelService) {
                         override fun deliveryComplete(token: IMqttDeliveryToken?) {}
                         override fun messageArrived(topic: String, message: MqttMessage) {
                             if (message.payload.size > 8192) return
+                            // Route cleanup collector topics before normal processing.
+                            val collector = cleanupCollector
+                            if (collector != null && (topic.startsWith("${base}/logs/dump/") || topic.startsWith("${base}/log_export/"))) {
+                                collector.add(topic)
+                                return
+                            }
                             post {
                                 if (!active()) return@post
                                 if (topic == "homeassistant/status") {
@@ -182,6 +188,8 @@ class MqttConnection(private val service: PanelService) {
         alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, reconnectIntent)
     }
     private var transportCallback: MqttCallbackExtended? = null
+    /** Active cleanup collector; set during clearOldExports(). */
+    private var cleanupCollector: TopicCollector.Collector? = null
 
     fun networkAvailable() { cancelRetry(); connect(); PanelLog.d("MQTT network restored; attempting connect") }
     fun publish(topic: String, payload: String, retained: Boolean = true) {
@@ -191,44 +199,60 @@ class MqttConnection(private val service: PanelService) {
             catch (e: Exception) { PanelLog.i("MQTT publish failed for $topic"); PanelLog.v("  at ${e.stackTrace.joinToString("\n  at ")}") }
     }
 
-    /** Subscribe to <statePrefix>/logs/dump/#, clear every retained message under it, unsubscribe. */
-    fun clearOldExports(statePrefix: String): Int {
-        val c = client ?: return 0
-        if (!c.isConnected) return 0
-        val topic = "$statePrefix/logs/dump/#"
-        val topics = mutableSetOf<String>()
-        val latch = CountDownLatch(1)
-        var msgCount = 0
-        val oldCb = transportCallback
-        c.setCallback(object : MqttCallbackExtended {
-            override fun connectComplete(reconnect: Boolean, serverURI: String?) {}
-            override fun connectionLost(cause: Throwable?) {}
-            override fun deliveryComplete(token: IMqttDeliveryToken?) {}
-            override fun messageArrived(t: String, m: MqttMessage) {
-                topics.add(t)
-                msgCount++
-                if (msgCount < 200) latch.countDown() else PanelLog.v("MQTT clearOldExports: dropping retained message at $t")
+    /** Subscribe to <statePrefix>/logs/dump/# and <statePrefix>/log_export/#, collect retained topics until quiet (300 ms), hard cap 3 s. Unsubscribe and clear all found topics on the worker thread. */
+    fun clearOldExports(statePrefix: String) {
+        val c = client ?: return
+        if (!c.isConnected) return
+
+        val collector = TopicCollector.Collector()
+        val oldCollector = cleanupCollector
+        cleanupCollector = collector
+
+        val patterns = arrayOf(
+            "${statePrefix}/logs/dump/#",
+            "${statePrefix}/log_export/#"
+        )
+
+        handler.post {
+            try { c.subscribe(patterns, intArrayOf(1, 1)) } catch (e: Exception) {
+                cleanupCollector = oldCollector
+                PanelLog.i("MQTT clearOldExports subscribe failed: ${e.javaClass.simpleName}")
+                return@post
             }
-        })
-        try {
+
+            // Check every 200 ms if collection is complete.
+            val checkDone = object : Runnable {
+                override fun run() {
+                    collector.tryComplete()?.let { topics ->
+                        cleanupCollector = oldCollector
+                        try { c.unsubscribe(patterns) } catch (_: Exception) { }
+                        clearCollected(topics)
+                    } ?: handler.postDelayed(this, 200L)
+                }
+            }
+            handler.postDelayed(checkDone, 500L) // first check after 500 ms
+
+            // Hard cap at 3 s.
             handler.postDelayed({
-                if (latch.count > 0) latch.countDown()
-            }, 500)
-            c.subscribe(arrayOf(topic), intArrayOf(1))
-            latch.await(500, TimeUnit.MILLISECONDS)
+                if (!collector.isDone) {
+                    val topics = collector.forceDone()
+                    cleanupCollector = oldCollector
+                    try { c.unsubscribe(patterns) } catch (_: Exception) { }
+                    clearCollected(topics)
+                }
+            }, 3_500L)
+        }
+    }
+
+    private fun clearCollected(topics: Set<String>) {
+        if (topics.isEmpty()) return
+        PanelLog.i("MQTT clearOldExports: clearing ${topics.size} retained topic(s)")
+        transportWorker.execute {
             var cleared = 0
             for (t in topics) {
-                try { c.publish(t, ByteArray(0), 1, true) } catch (_: Exception) { }
-                cleared++
+                try { client?.takeIf { it.isConnected }?.publish(t, ByteArray(0), 1, true); cleared++ } catch (_: Exception) { }
             }
-            PanelLog.i("MQTT clearOldExports: cleared $cleared retained topic(s) under $statePrefix/logs/dump/")
-            return cleared
-        } catch (e: Exception) {
-            PanelLog.i("MQTT clearOldExports failed: ${e.javaClass.simpleName}")
-            return 0
-        } finally {
-            try { c.unsubscribe(topic) } catch (_: Exception) { }
-            if (oldCb != null) c.setCallback(oldCb) else transportCallback = null
+            PanelLog.i("MQTT clearOldExports: cleared $cleared retained topic(s)")
         }
     }
 
