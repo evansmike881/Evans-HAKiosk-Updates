@@ -135,8 +135,10 @@ class MqttConnection(private val service: PanelService) {
                         override fun messageArrived(topic: String, message: MqttMessage) {
                             if (message.payload.size > 8192) return
                             // Route cleanup collector topics before normal processing.
+                            // Only retained messages are old exports; non-retained live chunks/complete
+                            // must fall through to the normal handler (otherwise we never go quiet).
                             val collector = cleanupCollector
-                            if (collector != null && (topic.startsWith("${base}/logs/dump/") || topic.startsWith("${base}/log_export/"))) {
+                            if (collector != null && message.isRetained && (topic.startsWith("${base}/logs/dump/") || topic.startsWith("${base}/log_export/"))) {
                                 collector.add(topic)
                                 return
                             }

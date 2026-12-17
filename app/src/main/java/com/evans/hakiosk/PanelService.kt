@@ -345,7 +345,7 @@ class PanelService : Service() {
                         put("sha256", sha256)
                         put("truncated", wasTruncated)
                         put("tail", tail)
-                    }.toString(), false)
+                    }.toString(), true)
                 }
             }
         }
