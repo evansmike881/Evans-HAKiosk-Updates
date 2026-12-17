@@ -99,4 +99,23 @@ class MqttDiscoveryTest {
         assertEquals("Log export status", sensor.getString("name"))
         assertFalse(sensor.has("command_topic"))
     }
+
+    @Test fun lastLogExportSensorDiscoveryHasCorrectPayload() {
+        val messages = MqttDiscovery.messages(identity, "Kitchen", "1.0")
+        val sensor = messages.single { it.payload.getString("unique_id") == identity.uniqueId("last_log_export") }.payload
+        assertEquals("Last log export", sensor.getString("name"))
+        assertEquals("timestamp", sensor.getString("device_class"))
+        assertEquals("${identity.statePrefix}/last_log_export/state", sensor.getString("state_topic"))
+        assertEquals("${identity.statePrefix}/last_log_export/attributes", sensor.getString("json_attributes_topic"))
+        assertEquals("diagnostic", sensor.getString("entity_category"))
+    }
+
+    @Test fun lastLogExportSensorHasStableUniqueAndDisjointFromOtherSensors() {
+        val messages = MqttDiscovery.messages(identity, "Kitchen", "1.0")
+        val sensorTopic = messages.single { it.payload.getString("unique_id") == identity.uniqueId("last_log_export") }.topic
+        assertTrue(sensorTopic.contains("sensor"))
+        assertTrue(sensorTopic.contains(identity.deviceId))
+        val ids = messages.map { it.payload.getString("unique_id") }
+        assertEquals(ids.size, ids.toSet().size) // no duplicates
+    }
 }

@@ -205,4 +205,61 @@ class MqttLogExportTest {
         val output = MqttLogExport.redact(input, "secret123")
         assertFalse(output.contains("secret123"))
     }
+
+    // --- getTail tests ---
+
+    @Test fun getTailReturnsFullTextWhenShorterThanLimit() {
+        val short = "line1\nline2\nline3"
+        assertEquals(short, MqttLogExport.getTail(short))
+    }
+
+    @Test fun getTailCapsAt16000Chars() {
+        val longText = "A".repeat(30_000)
+        val tail = MqttLogExport.getTail(longText)
+        assertTrue(tail.length <= 16000)
+    }
+
+    @Test fun getTailCutsAtLineBoundaryWhenTruncated() {
+        val lines = (0 until 500).map { "Line $it: some content here" }.joinToString("\n")
+        // Prepend enough padding so the tail will need truncation
+        val padded = "PADDING".repeat(4000) + "\n" + lines
+        val tail = MqttLogExport.getTail(padded)
+        // Should not contain any partial line at the start (cut at \n boundary)
+        val firstCharIdx = padded.length - 16000
+        val expectedStartLine = padded.lastIndexOf('\n', firstCharIdx)
+        if (expectedStartLine >= 0) {
+            val expectedStart = expectedStartLine + 1
+            assertEquals(expectedStart, tail.indexOf("Line"))
+        }
+    }
+
+    @Test fun getTailOfRedactedTextPreservesRedaction() {
+        val password = "supersecret"
+        val lines = (0 until 500).map { "12-16 10:30:45.123 I/Evans-HAKiosk(1234): connecting with password $password to broker" }.joinToString("\n")
+        val redactedLines = MqttLogExport.redact(lines, password)
+        val padded = "PADDING".repeat(4000) + "\n" + redactedLines
+        val tail = MqttLogExport.getTail(padded)
+        assertFalse(tail.contains(password))
+        assertTrue(tail.contains("***REDACTED***"))
+    }
+
+    @Test fun getTailEmptyStringReturnsEmpty() {
+        assertEquals("", MqttLogExport.getTail(""))
+    }
+
+    @Test fun getTailExactlyAtLimitReturnsFullText() {
+        val exactly16k = "A".repeat(16000)
+        assertEquals(exactly16k, MqttLogExport.getTail(exactly16k))
+    }
+
+    @Test fun getTailOneOverLimitCutsCorrectly() {
+        val text = "LINE1\nLINE2" + "A".repeat(16001)
+        val tail = MqttLogExport.getTail(text)
+        // Should cut at the last \n before position (16001+7-16000)=8
+        val expectedCut = text.lastIndexOf('\n', 8)
+        if (expectedCut >= 0) {
+            val expectedStart = expectedCut + 1
+            assertTrue(tail.startsWith(text.substring(expectedStart, expectedStart + 5)))
+        }
+    }
 }
