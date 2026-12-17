@@ -4,6 +4,8 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+## [1.0.1030315] - 2026-12-17
+
 ### Fixed
 - MQTT replaySession(): fixed `states.replay(::publish)` binding to public method (bare root topics), changed to `::publishState` so availability/states publish to `$base/` prefix correctly.
 - MQTT discovery reliability: increased `maxInflight` from 10 to 64 and added one-shot retry for failed discovery publishes, ensuring all entities are announced on first connect.
