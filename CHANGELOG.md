@@ -4,9 +4,13 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+## [1.0.1030269] - 2026-12-17
+
 ### Fixed
 - Log export: all logs/dump messages (chunks, complete) published with retained=false; old retained exports cleared before each export via clearOldExports() subscription to <statePrefix>/logs/dump/#.
 - Removed unused $prefix/config message from log export protocol.
+- entity() helper in MqttDiscovery respects pre-set state_topic in extras.
+- Compilation errors and test failures (CountDownLatch generic, callback scope, syntax).
 
 ### Added
 - 'Last log export' sensor via MQTT discovery: device_class timestamp, json_attributes_topic with export_id, total_bytes, chunk_count, sha256, truncated, tail (last 16000 chars of redacted text).
