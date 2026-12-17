@@ -4,6 +4,8 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+## [1.0.1030432] - 2026-12-17
+
 ### Fixed
 - Update check retry: `check()` retries manifest fetch up to 3 attempts (3s then 8s backoff) for connection-level failures (timeouts, unknown host, connect errors); does not retry HTTP 4xx/5xx. Lowered connectTimeout from 15s to 8s. Logs Wi-Fi diagnostics (network state, network ID, RSSI, link speed) per failed attempt; logs "Update check succeeded on attempt n" when a retry succeeds.
 - HA view fetch recovery: dashboard-bridge.js now retries failed refresh with backoff (1, 2, 5, 15, 30 s then every 60 s) until success or bridge disposed. Attaches conn `ready` listener as soon as a conn exists (not only after success) so reconnects trigger a refresh. Logs "HA view fetch recovered after <n> attempt(s)" via new `viewsRecovered` callback when a fetch succeeds after logged failures.
