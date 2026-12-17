@@ -4,6 +4,14 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+### Fixed
+- Log export: all logs/dump messages (chunks, complete) published with retained=false; old retained exports cleared before each export via clearOldExports() subscription to <statePrefix>/logs/dump/#.
+- Removed unused $prefix/config message from log export protocol.
+
+### Added
+- 'Last log export' sensor via MQTT discovery: device_class timestamp, json_attributes_topic with export_id, total_bytes, chunk_count, sha256, truncated, tail (last 16000 chars of redacted text).
+- MqttLogExport.getTail(text): returns last 16000 characters cut at line boundary.
+
 ## [1.0.1030163] - 2026-12-17
 
 
