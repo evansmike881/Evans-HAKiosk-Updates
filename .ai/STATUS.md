@@ -6,7 +6,7 @@ https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030269
 ### Changes in this release
 - Log export: all logs/dump messages published with retained=false; old retained exports cleared before each export.
 - 'Last log export' sensor via MQTT discovery (timestamp device_class, json_attributes).
-- MqttLogExport.getTail(text): returns last 16000 characters cut at line boundary.
+- MqttLogExport.getTail(text): returns last 16,000 chars cut at a line boundary.
 - entity() helper respects pre-set state_topic in extras.
 
 ### Validation
@@ -14,22 +14,18 @@ https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030269
 - lintDebug: clean
 - assembleRelease: clean
 
-## FEATURE-2: Fix HA log export delivery
+## REV-10: Fix MQTT replay binding regression (unreleased)
 ### Done
-- `MqttConnection.publish()` now takes `retained: Boolean = true` parameter (default kept for state topics).
-- All `logs/dump/*` messages published with `retained=false`.
-- `clearOldExports(statePrefix)`: async cleanup using TopicCollector.
-- "Last log export" MQTT discovery sensor.
-- `MqttLogExport.getTail(text)`: returns last 16,000 chars cut at a line boundary.
-- TopicCollector: thread-safe collector with quiet-period detection (8 test cases).
+- `replaySession()`: changed `states.replay(::publish)` → `states.replay(::publishState)` (MqttConnection.kt:279).
+- Discovery reliability: `maxInflight = 64` in MqttConnectOptions; added one-shot retry for failed discovery publishes with logging.
+- One-time cleanup: on first successful connect, publishes empty retained to all junk bare root topics created by the bug (availability + every MqttStateCache key), sets `junk_cleanup_done` pref flag.
+- Regression test: `replayFirstKeyIsAvailabilityEnsuresPublishStateBindingNotBroken` in MqttStateCacheTest verifies first replayed key is "availability".
+- check.sh passes (lint clean, all tests pass, debug build).
 
-### Blocked
-- Device test on Fire OS tablet required to verify MQTT retained message behavior end-to-end.
-
-## Next steps
-1. Device test FEATURE-2 and FEATURE-1-gap-retained on Fire OS tablet — verify log export delivery, cleanup of old retained dumps, 'Last log export' sensor updates.
-2. ISSUE-5: update check timeout after network restore.
-3. ISSUE-6: HA view fetch fails right after reconnect.
+### Next steps
+1. Device test on Fire OS tablet — verify entities appear as available after install.
+2. Verify junk cleanup ran once (check `junk_cleanup_done` pref in EncryptedSharedPreferences).
+3. When ready: bump versionCode, run Prepare-Update.ps1, publish release.
 
 ## Open questions / blockers
-- None currently (waiting on device test)
+- None currently

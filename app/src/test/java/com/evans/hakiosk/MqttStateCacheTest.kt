@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MqttStateCacheTest {
+    @Test fun replayFirstKeyIsAvailabilityEnsuresPublishStateBindingNotBroken() {
+        // Regression test: replaySession() uses states.replay(::publishState) which prepends
+        // the base topic prefix. If this binding silently reverts to ::publish (bare root),
+        // HA never sees availability/state topics. The first key must be "availability".
+        val cache = MqttStateCache()
+        cache.update("screen_state", "ON"); cache.update("battery_level", "80")
+        var firstKey: String? = null
+        cache.replay { key, _, _ -> if (firstKey == null) firstKey = key }
+        assertEquals("availability", firstKey)
+    }
     @Test fun reconnectAndBirthAlwaysStartWithRetainedOnlineAndReplayUnchangedStates() {
         val cache = MqttStateCache()
         cache.update("screen", "ON"); cache.update("battery", "80")

@@ -162,6 +162,7 @@ class MqttConnection(private val service: PanelService) {
             }
             val options = MqttConnectOptions().apply {
                 isCleanSession = true
+                maxInflight = 64
                 // Wake alarms/backoff perform automatic retries; every success uses connectComplete.
                 isAutomaticReconnect = false; connectionTimeout = 10; keepAliveInterval = 60
                 if (cfg.mqttUser.isNotEmpty()) { userName = cfg.mqttUser; password = cfg.mqttPassword.toCharArray() }
@@ -264,9 +265,27 @@ class MqttConnection(private val service: PanelService) {
         try { client?.takeIf { it.isConnected }?.publish("$base/$key", value.toByteArray(), 1, retained) }
         catch (_: Exception) { PanelLog.i("MQTT publish failed for $key") }
     }
+    private var junkCleanupDone = false
+    private val junkTopics = listOf("availability", "screen_state", "screen_off", "idle_countdown",
+        "battery_level", "battery_status", "battery_charging", "brightness", "motion_sensitivity",
+        "dashboard_views", "log_level", "last_crash", "last_exception", "export_logs",
+        "log_export_status", "motion_detected", "config_version", "camera_status", "motion",
+        "ambient_low", "last_touch", "update_available")
     private fun replaySession() {
         PanelLog.d("MQTT replaying session states")
-        states.replay(::publish)
+        // Must use ::publishState (prepends $base/) not ::publish (bare root topic).
+        // A prior rename of the private publish(key,value,retained) to publishState left
+        // ::publish bound to the public method, sending availability/states to bare topics.
+        states.replay(::publishState)
+        if (!junkCleanupDone && !validationMode && client?.isConnected == true) {
+            junkCleanupDone = true
+            var cleaned = 0
+            for (t in junkTopics) {
+                try { client!!.publish(t, ByteArray(0), 1, true); cleaned++ } catch (_: Exception) { }
+            }
+            PanelLog.i("MQTT cleanup: published empty retained to $cleaned bare topic(s)")
+            Store(service).prefs.edit().putBoolean("junk_cleanup_done", true).commit()
+        }
         if (!validationMode) service.publishSnapshot()
     }
     fun refreshDiscovery() { if (!closing && client?.isConnected == true && !validationMode) { PanelLog.d("MQTT refresh discovery"); discovery() } }
@@ -287,11 +306,22 @@ class MqttConnection(private val service: PanelService) {
         val identity = store.mqttIdentity(service.config.deviceName)
         PanelLog.d("MQTT discovery publishing${if (onlyDashboardView) " dashboard_view" else ""} entities for ${identity.deviceId}")
         var count = 0
-        MqttDiscovery.messages(identity, service.config.deviceName, BuildConfig.VERSION_NAME, service.dashboardViews)
-            .filter { !onlyDashboardView || it.payload.getString("unique_id") == identity.uniqueId("dashboard_view") }.forEach { message ->
-                try { client?.publish(message.topic, message.payload.toString().toByteArray(), 1, true); count++ }
-                catch (e: Exception) { PanelLog.i("MQTT discovery publish deferred"); PanelLog.v("  topic=${message.topic} error=${e.javaClass.simpleName}: ${e.message}") }
+        var failed = 0
+        val messages = MqttDiscovery.messages(identity, service.config.deviceName, BuildConfig.VERSION_NAME, service.dashboardViews)
+            .filter { !onlyDashboardView || it.payload.getString("unique_id") == identity.uniqueId("dashboard_view") }.toList()
+        for (message in messages) {
+            try { client?.publish(message.topic, message.payload.toString().toByteArray(), 1, true); count++ }
+            catch (e: Exception) {
+                PanelLog.v("MQTT discovery publish failed: topic=${message.topic} error=${e.javaClass.simpleName}")
+                failed++
+                // Retry once after a short delay to allow in-flight slots to free.
+                handler.postDelayed({
+                    try { client?.takeIf { it.isConnected }?.publish(message.topic, message.payload.toString().toByteArray(), 1, true) }
+                    catch (_: Exception) { }
+                }, 200L)
             }
+        }
+        if (failed > 0) PanelLog.i("MQTT discovery: $failed/${messages.size} publishes failed (retrying)")
         PanelLog.d("MQTT discovery published $count entities")
     }
     fun shutdown() = synchronized(this) {
