@@ -145,9 +145,9 @@ object MqttLogExport {
         val TAIL_MAX = 16000
         if (text.length <= TAIL_MAX) return text
         var tail = text.substring(text.length - TAIL_MAX)
-        val lastNewline = tail.lastIndexOf('\n')
-        if (lastNewline > 0) {
-            tail = tail.substring(lastNewline + 1)
+        val firstNewline = tail.indexOf('\n')
+        if (firstNewline >= 0) {
+            tail = tail.substring(firstNewline + 1)
         }
         return tail
     }
