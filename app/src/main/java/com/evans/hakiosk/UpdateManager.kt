@@ -34,27 +34,55 @@ class UpdateManager(context: Context) {
         val url = store.config?.updateUrl.orEmpty()
         worker.execute {
             var httpStatus: Int? = null
-            val result = try {
-                require(Config.secureUrl(url)) { "Set an HTTPS update manifest URL first" }
-                val connection = open(url)
-                httpStatus = connection.responseCode
-                val data = try { connection.inputStream.use { input ->
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) { val n = input.read(buffer); if (n < 0) break; require(output.size() + n <= 1024 * 1024); output.write(buffer, 0, n) }
-                    output.toByteArray()
-                } } finally { connection.disconnect() }
-                val release = Release.parse(data)
-                store.prefs.edit().putString("release", release.json().toString()).putLong("updateChecked", System.currentTimeMillis()).remove("update_error").commit()
-                PanelLog.i("Update check complete: installed ${BuildConfig.VERSION_CODE}, available ${release.code}")
-                if (release.code > BuildConfig.VERSION_CODE) "Update available" else "Up to date"
-            } catch (e: Exception) {
-                val failure = "Update check failed (HTTP ${httpStatus ?: (e as? UpdateHttpException)?.status ?: "unavailable"}): ${UpdateHttp.failure(e)}"
-                PanelLog.i(failure); store.prefs.edit().putString("update_error", failure).apply(); failure
+            var lastFailure: String? = null
+            var attempts = 0
+            var result: String? = null
+            while (result == null && attempts < 3) {
+                attempts++
+                try {
+                    require(Config.secureUrl(url)) { "Set an HTTPS update manifest URL first" }
+                    val connection = open(url)
+                    httpStatus = connection.responseCode
+                    val data = try { connection.inputStream.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) { val n = input.read(buffer); if (n < 0) break; require(output.size() + n <= 1024 * 1024); output.write(buffer, 0, n) }
+                        output.toByteArray()
+                    } } finally { connection.disconnect() }
+                    val release = Release.parse(data)
+                    store.prefs.edit().putString("release", release.json().toString()).putLong("updateChecked", System.currentTimeMillis()).remove("update_error").commit()
+                    if (attempts > 1) PanelLog.i("Update check succeeded on attempt $attempts") else PanelLog.i("Update check complete: installed ${BuildConfig.VERSION_CODE}, available ${release.code}")
+                    result = if (release.code > BuildConfig.VERSION_CODE) "Update available" else "Up to date"
+                } catch (e: Exception) {
+                    val uhe = e as? UpdateHttpException
+                    if (uhe != null && uhe.status != null) {
+                        lastFailure = "Update check failed (HTTP ${uhe.status}): ${UpdateHttp.failure(e)}"
+                        break
+                    }
+                    lastFailure = "Update check failed attempt $attempts/3 (${httpStatus ?: "unavailable"}): ${UpdateHttp.failure(e)}"
+                    PanelLog.i(lastFailure)
+                    if (attempts < 3) {
+                        val delayMs = when (attempts) { 1 -> 3000L; 2 -> 8000L; else -> 0L }
+                        try { logWifiDiagnostics() } catch (_: Exception) {}
+                        Thread.sleep(delayMs)
+                    }
+                }
+            }
+            if (result == null) {
+                result = lastFailure ?: "Update check failed (no attempts succeeded)"
+                store.prefs.edit().putString("update_error", result).apply()
             }
             busy.set(false)
             main.post { PanelService.instance?.state("update_available", availableState()); callback?.invoke(result) }
         }
+    }
+    private fun logWifiDiagnostics() {
+        try {
+            val wm = c.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return
+            val ci: android.net.wifi.WifiInfo? = wm.connectionInfo
+            if (ci == null) return
+            PanelLog.i("Update network netId=${ci.networkId} ssid='${ci.ssid}' rssi=${ci.rssi} speed=${ci.linkSpeed} Mbps")
+        } catch (_: Exception) {}
     }
     fun install(activity: MainActivity, callback: (String) -> Unit) {
         if (!activity.settingsAuthenticated) return

@@ -12,7 +12,7 @@ object UpdateHttp {
         for (redirects in 0..5) {
             require(Config.secureUrl(next)) { "Update URL must remain HTTPS" }
             val con = factory(URL(next))
-            con.connectTimeout = 15_000; con.readTimeout = 30_000; con.instanceFollowRedirects = false
+            con.connectTimeout = 8_000; con.readTimeout = 30_000; con.instanceFollowRedirects = false
             con.setRequestProperty("Accept", "application/json, application/octet-stream, */*")
             con.setRequestProperty("User-Agent", "Evans-HAKiosk updater")
             val status = try { con.responseCode } catch (e: Exception) { con.disconnect(); throw UpdateHttpException(null, "HTTP status unavailable at ${URL(next).host}: ${e.javaClass.simpleName}: ${e.message}", e) }
