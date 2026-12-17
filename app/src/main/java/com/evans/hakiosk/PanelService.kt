@@ -298,6 +298,8 @@ class PanelService : Service() {
         } catch (e: Exception) { PanelLog.i("Rejected MQTT command $key: ${e.javaClass.simpleName}: ${e.message}"); ExceptionTracker.record(e) }
     }
     private fun exportLogs() {
+        val identity = store.mqttIdentity(config.deviceName)
+        mqtt.clearOldExports(identity.statePrefix)
         val result = MqttLogExport.exportLogs(this) ?: run { state("log_export_status", "busy"); return }
         val truncatedText = result.truncatedText
         val totalBytes = result.totalBytes
@@ -306,16 +308,8 @@ class PanelService : Service() {
         val wasTruncated = truncatedText.length < PanelLog.read().length
         PanelLog.i("Log export: ${totalBytes} bytes, ${totalChunks} chunks, SHA-256 $sha256${if (wasTruncated) " (truncated)" else ""}")
         state("log_export_status", "exporting")
-        val identity = store.mqttIdentity(config.deviceName)
         val exportId = java.util.UUID.randomUUID().toString()
         val prefix = "${identity.statePrefix}/logs/dump/$exportId"
-        mqtt.publish("$prefix/config", JSONObject().apply {
-            put("name", "Log export config")
-            put("unique_id", identity.uniqueId("log_export_config"))
-            put("device", JSONObject().put("identifiers", JSONArray().put(identity.deviceIdentifier)).put("name", config.deviceName))
-            put("total_chunks", totalChunks)
-            put("sha256", sha256)
-        }.toString())
         val chunks = MqttLogExport.chunk(truncatedText)
         var idx = 0
         val publishNext = object : Runnable {
@@ -325,7 +319,7 @@ class PanelService : Service() {
                         put("export_id", exportId)
                         put("seq", idx)
                         put("lines", chunks[idx])
-                    }.toString())
+                    }.toString(), false)
                     idx++
                     handler.postDelayed(this, 50)
                 } else {
@@ -339,8 +333,19 @@ class PanelService : Service() {
                         put("truncated", wasTruncated)
                         put("timestamp", System.currentTimeMillis())
                     }
-                    mqtt.publish("$prefix/complete", complete.toString())
+                    mqtt.publish("$prefix/complete", complete.toString(), false)
                     PanelLog.i("Log export: published ${chunks.size} chunks to MQTT")
+                    val tail = MqttLogExport.getTail(truncatedText)
+                    val stateTs = java.time.Instant.now().toString()
+                    mqtt.publish("${identity.statePrefix}/last_log_export/state", stateTs, false)
+                    mqtt.publish("${identity.statePrefix}/last_log_export/attributes", JSONObject().apply {
+                        put("export_id", exportId)
+                        put("total_bytes", totalBytes)
+                        put("chunk_count", chunks.size)
+                        put("sha256", sha256)
+                        put("truncated", wasTruncated)
+                        put("tail", tail)
+                    }.toString(), false)
                 }
             }
         }
