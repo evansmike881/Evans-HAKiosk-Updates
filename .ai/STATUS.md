@@ -34,8 +34,13 @@ https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030163
 9. `TopicCollector.kt`: new thread-safe collector with quiet-period detection (testable on JVM)
 10. `MqttConnection.kt`: rewrite clearOldExports() — async, no callback swap, dual patterns (logs/dump/# + log_export/#), worker-thread cleanup
 11. `PanelService.kt`: last_log_export/state and /attributes RETAINED=true
-12. Tests: TopicCollector unit tests
+12. Tests: TopicCollector unit tests (8 cases)
 13. ISSUES.md/STATUS.md: corrected device-test steps (HA button trigger, release build)
+
+### All checks pass
+- lint: clean
+- 128 unit tests: all pass (including 8 new TopicCollectorTest cases)
+- debug build: clean
 
 ### Blocked
 - Device test on Fire OS tablet required to verify MQTT retained message behavior end-to-end.
