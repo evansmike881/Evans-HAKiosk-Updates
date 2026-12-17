@@ -16,11 +16,13 @@ https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030269
 
 ## REV-10: Fix MQTT replay binding regression (unreleased)
 ### Done
-- `replaySession()`: changed `states.replay(::publish)` → `states.replay(::publishState)` (MqttConnection.kt:279).
+- `replaySession()`: changed `states.replay(::publish)` → `states.replay(::publishState)` (MqttConnection.kt).
 - Discovery reliability: `maxInflight = 64` in MqttConnectOptions; added one-shot retry for failed discovery publishes with logging.
-- One-time cleanup: on first successful connect, publishes empty retained to all junk bare root topics created by the bug (availability + every MqttStateCache key), sets `junk_cleanup_done` pref flag.
 - Regression test: `replayFirstKeyIsAvailabilityEnsuresPublishStateBindingNotBroken` in MqttStateCacheTest verifies first replayed key is "availability".
 - check.sh passes (lint clean, all tests pass, debug build).
+
+### Not included
+- Junk topic cleanup was left out per reviewer request (topic list didn't match real state keys, pref flag never read). Will be cleared manually from HA after tablet update.
 
 ### Next steps
 1. Device test on Fire OS tablet — verify entities appear as available after install.

@@ -265,27 +265,12 @@ class MqttConnection(private val service: PanelService) {
         try { client?.takeIf { it.isConnected }?.publish("$base/$key", value.toByteArray(), 1, retained) }
         catch (_: Exception) { PanelLog.i("MQTT publish failed for $key") }
     }
-    private var junkCleanupDone = false
-    private val junkTopics = listOf("availability", "screen_state", "screen_off", "idle_countdown",
-        "battery_level", "battery_status", "battery_charging", "brightness", "motion_sensitivity",
-        "dashboard_views", "log_level", "last_crash", "last_exception", "export_logs",
-        "log_export_status", "motion_detected", "config_version", "camera_status", "motion",
-        "ambient_low", "last_touch", "update_available")
     private fun replaySession() {
         PanelLog.d("MQTT replaying session states")
         // Must use ::publishState (prepends $base/) not ::publish (bare root topic).
         // A prior rename of the private publish(key,value,retained) to publishState left
         // ::publish bound to the public method, sending availability/states to bare topics.
         states.replay(::publishState)
-        if (!junkCleanupDone && !validationMode && client?.isConnected == true) {
-            junkCleanupDone = true
-            var cleaned = 0
-            for (t in junkTopics) {
-                try { client!!.publish(t, ByteArray(0), 1, true); cleaned++ } catch (_: Exception) { }
-            }
-            PanelLog.i("MQTT cleanup: published empty retained to $cleaned bare topic(s)")
-            Store(service).prefs.edit().putBoolean("junk_cleanup_done", true).commit()
-        }
         if (!validationMode) service.publishSnapshot()
     }
     fun refreshDiscovery() { if (!closing && client?.isConnected == true && !validationMode) { PanelLog.d("MQTT refresh discovery"); discovery() } }
