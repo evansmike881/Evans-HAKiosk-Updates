@@ -142,7 +142,7 @@ object MqttLogExport {
 
     /** Return the last 16,000 characters of text, cut at a line boundary if truncation occurred. */
     @JvmStatic fun getTail(text: String): String {
-        const val TAIL_MAX = 16000
+        val TAIL_MAX = 16000
         if (text.length <= TAIL_MAX) return text
         var tail = text.substring(text.length - TAIL_MAX)
         val lastNewline = tail.lastIndexOf('\n')

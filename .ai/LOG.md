@@ -36,3 +36,4 @@
 2026-12-17: released v1.0.1030163 to GitHub (https://github.com/evansmike881/Evans-HAKiosk/releases/tag/v1.0.1030163)
 
 2026-12-17: Fixed log export: non-retained chunks/complete, clearOldExports() before each export, 'Last log export' sensor with attributes+tail, getTail() method, tests; 5 commits (773be75 d23c79e 832277c 21525c8 b60750d)
+2026-12-17: Fixed compilation errors (CountDownLatch generic, callback scope, syntax) + entity() state_topic override; 2 commits; all checks pass
