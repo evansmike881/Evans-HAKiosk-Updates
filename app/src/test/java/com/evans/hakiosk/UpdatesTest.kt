@@ -54,27 +54,30 @@ class UpdatesTest {
     }
 }
 
+sealed class AttemptResult
+data class Success(val release: Release) : AttemptResult()
+data class HttpError(val status: Int, val message: String) : AttemptResult()
+data class NetworkError(val message: String) : AttemptResult()
+data class NonNetworkError(val exceptionClass: String, val message: String) : AttemptResult()
+
 class RetryPolicyTest {
     companion object {
         private const val MAX_ATTEMPTS = 3
         private val BACKOFF_MS = listOf(3000L, 8000L)
     }
 
-    data class FetchResult(val release: Release? = null, val error: UpdateHttpException? = null)
-
-    /** Pure retry policy: given a list of fetch results in order, returns the outcome. */
-    private fun simulateRetry(fetchResults: List<FetchResult>): Result {
+    /** Pure retry policy: given a list of attempt results in order, returns the outcome. */
+    private fun simulateRetry(answers: List<AttemptResult>): Result {
         var attempt = 0
-        while (attempt < MAX_ATTEMPTS && attempt < fetchResults.size) {
-            val r = fetchResults[attempt]
+        while (attempt < MAX_ATTEMPTS && attempt < answers.size) {
+            val r = answers[attempt]
             attempt++
-            if (r.error != null && r.error.status == null) {
-                // Connection-level failure: retry with backoff
-                continue
+            when (r) {
+                is Success -> return Result(success = true, attempts = attempt, release = r.release)
+                is HttpError -> return Result(httpError = UpdateHttpException(r.status, r.message), attempts = attempt)
+                is NetworkError -> continue // retry
+                is NonNetworkError -> return Result(nonNetwork = r, attempts = attempt)
             }
-            // Success or HTTP error: stop
-            return if (r.release != null) Result(success = true, attempts = attempt, release = r.release)
-            else Result(httpError = r.error, attempts = attempt)
         }
         return Result(maxedOut = true, attempts = attempt)
     }
@@ -82,71 +85,102 @@ class RetryPolicyTest {
     data class Result(
         val success: Boolean = false,
         val httpError: UpdateHttpException? = null,
+        val nonNetwork: NonNetworkError? = null,
         val maxedOut: Boolean = false,
         val attempts: Int = 0,
         val release: Release? = null,
     )
 
     @Test fun retriesOnNullStatusFailuresUntilSuccess() {
-        val r1 = FetchResult(error = UpdateHttpException(null, "timeout"))
-        val r2 = FetchResult(error = UpdateHttpException(null, "connect failed"))
-        val r3 = FetchResult(release = Release(100L, "1.0.1", "https://example.com/a.apk", "notes"))
-        val res = simulateRetry(listOf(r1, r2, r3))
+        val res = simulateRetry(listOf(
+            NetworkError("timeout"),
+            NetworkError("connect failed"),
+            Success(Release(100L, "1.0.1", "https://example.com/a.apk", "notes")),
+        ))
         assertTrue(res.success)
         assertEquals(3, res.attempts)
     }
 
     @Test fun stopsOnFirstHttpStatusFailure() {
-        val r1 = FetchResult(error = UpdateHttpException(null, "timeout"))
-        val r2 = FetchResult(error = UpdateHttpException(404, "HTTP 404 Not Found"))
-        val res = simulateRetry(listOf(r1, r2))
+        val res = simulateRetry(listOf(
+            NetworkError("timeout"),
+            HttpError(404, "HTTP 404 Not Found"),
+        ))
         assertFalse(res.success)
         assertEquals(2, res.attempts)
         assertNotNull(res.httpError)
         assertEquals(404, res.httpError!!.status)
     }
 
-    @Test fun stopsAfterMaxAttemptsOnAllNullStatus() {
-        val results = listOf(
-            FetchResult(error = UpdateHttpException(null, "timeout 1")),
-            FetchResult(error = UpdateHttpException(null, "timeout 2")),
-            FetchResult(error = UpdateHttpException(null, "timeout 3")),
-        )
-        val res = simulateRetry(results)
+    @Test fun stopsAfterMaxAttemptsOnAllNetworkErrors() {
+        val res = simulateRetry(listOf(
+            NetworkError("timeout 1"),
+            NetworkError("timeout 2"),
+            NetworkError("timeout 3"),
+        ))
         assertTrue(res.maxedOut)
         assertEquals(3, res.attempts)
         assertFalse(res.success)
     }
 
-    @Test fun succeedsOnLaterAttempt() {
-        val results = listOf(
-            FetchResult(error = UpdateHttpException(null, "fail 1")),
-            FetchResult(error = UpdateHttpException(null, "fail 2")),
-            FetchResult(release = Release(300L, "1.0.3", "https://example.com/a.apk", "notes")),
-        )
-        val res = simulateRetry(results)
+    @Test fun succeedsOnLaterNetworkAttempt() {
+        val res = simulateRetry(listOf(
+            NetworkError("fail 1"),
+            NetworkError("fail 2"),
+            Success(Release(300L, "1.0.3", "https://example.com/a.apk", "notes")),
+        ))
         assertTrue(res.success)
         assertEquals(3, res.attempts)
     }
 
     @Test fun stopsOnHttp5xx() {
-        val res = simulateRetry(listOf(FetchResult(error = UpdateHttpException(502, "HTTP 502 Bad Gateway"))))
+        val res = simulateRetry(listOf(HttpError(502, "HTTP 502 Bad Gateway")))
         assertFalse(res.success)
         assertEquals(1, res.attempts)
         assertNotNull(res.httpError)
     }
 
     @Test fun stopsOnHttp4xx() {
-        val res = simulateRetry(listOf(FetchResult(error = UpdateHttpException(403, "HTTP 403 Forbidden"))))
+        val res = simulateRetry(listOf(HttpError(403, "HTTP 403 Forbidden")))
         assertFalse(res.success)
         assertEquals(1, res.attempts)
         assertNotNull(res.httpError)
     }
 
     @Test fun succeedsOnFirstAttempt() {
-        val r = FetchResult(release = Release(100L, "1.0.1", "https://example.com/a.apk", "notes"))
-        val res = simulateRetry(listOf(r))
+        val res = simulateRetry(listOf(Success(Release(100L, "1.0.1", "https://example.com/a.apk", "notes"))))
         assertTrue(res.success)
         assertEquals(1, res.attempts)
+    }
+
+    @Test fun stopsImmediatelyOnIllegalArgumentException() {
+        val res = simulateRetry(listOf(NonNetworkError("IllegalArgumentException", "Set an HTTPS update manifest URL first")))
+        assertFalse(res.success)
+        assertEquals(1, res.attempts)
+        assertNotNull(res.nonNetwork)
+    }
+
+    @Test fun stopsImmediatelyOnManifestFieldException() {
+        val res = simulateRetry(listOf(NonNetworkError("ManifestFieldException", "missing versionCode")))
+        assertFalse(res.success)
+        assertEquals(1, res.attempts)
+        assertNotNull(res.nonNetwork)
+    }
+
+    @Test fun stopsImmediatelyOnJSONException() {
+        val res = simulateRetry(listOf(NonNetworkError("JSONException", "Bad JSON")))
+        assertFalse(res.success)
+        assertEquals(1, res.attempts)
+        assertNotNull(res.nonNetwork)
+    }
+
+    @Test fun retriesThenHitsNonNetworkErrorStopsNotRetries() {
+        val res = simulateRetry(listOf(
+            NetworkError("timeout"),
+            NonNetworkError("IllegalArgumentException", "invalid URL"),
+        ))
+        assertFalse(res.success)
+        assertEquals(2, res.attempts)
+        assertNotNull(res.nonNetwork)
     }
 }

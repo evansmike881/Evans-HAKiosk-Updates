@@ -25,6 +25,7 @@
     var ready = function () { state.refresh(); };
     var scheduleRetry = function (attempt) {
       if (state.disposed) return;
+      if (state.retryTimer) { clearTimeout(state.retryTimer); state.retryTimer = null; }
       var delays = [1000, 2000, 5000, 15000, 30000];
       var delay = attempt < delays.length ? delays[attempt] : 60000;
       state.retryTimer = setTimeout(function () {
@@ -43,6 +44,7 @@
         if (state.disposed) return;
         if (state.conn !== conn) {
           if (unsubscriber) { unsubscriber(); unsubscriber = null; }
+          if (state.conn && state.conn.removeEventListener) state.conn.removeEventListener('ready', ready);
           state.conn = conn;
           if (conn.addEventListener) conn.addEventListener('ready', ready);
         }
@@ -64,6 +66,7 @@
             state.retryCount = 0;
             bridge.viewsRecovered(options.token);
           }
+          if (state.retryTimer) { clearTimeout(state.retryTimer); state.retryTimer = null; }
           bridge.viewsReceived(options.token, JSON.stringify(metadata));
           reportPath();
         }

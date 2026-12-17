@@ -57,13 +57,19 @@ class UpdateManager(context: Context) {
                     val uhe = e as? UpdateHttpException
                     if (uhe != null && uhe.status != null) {
                         lastFailure = "Update check failed (HTTP ${uhe.status}): ${UpdateHttp.failure(e)}"
+                        PanelLog.i(lastFailure)
+                        break
+                    }
+                    if (e !is java.io.IOException) {
+                        lastFailure = "Update check failed (${e.javaClass.simpleName}): ${UpdateHttp.failure(e)}"
+                        PanelLog.i(lastFailure)
                         break
                     }
                     lastFailure = "Update check failed attempt $attempts/3 (${httpStatus ?: "unavailable"}): ${UpdateHttp.failure(e)}"
                     PanelLog.i(lastFailure)
+                    try { logWifiDiagnostics() } catch (_: Exception) {}
                     if (attempts < 3) {
                         val delayMs = when (attempts) { 1 -> 3000L; 2 -> 8000L; else -> 0L }
-                        try { logWifiDiagnostics() } catch (_: Exception) {}
                         Thread.sleep(delayMs)
                     }
                 }
