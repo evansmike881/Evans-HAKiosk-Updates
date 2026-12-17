@@ -7,7 +7,7 @@
       previous.refresh(); previous.reportPath(); return;
     }
     if (previous) previous.cleanup();
-    var state = { token: options.token, root: options.root, disposed: false, conn: null, fetching: false, again: false };
+    var state = { token: options.token, root: options.root, disposed: false, conn: null, fetching: false, again: false, failed: false, retryTimer: null };
     var bridge = window.EvansKioskBridge;
     var unsubscriber = null;
     var oldPush = history.pushState;
@@ -23,6 +23,15 @@
     window.addEventListener('hashchange', reportPath);
     window.addEventListener('location-changed', reportPath);
     var ready = function () { state.refresh(); };
+    var scheduleRetry = function (attempt) {
+      if (state.disposed) return;
+      var delays = [1000, 2000, 5000, 15000, 30000];
+      var delay = attempt < delays.length ? delays[attempt] : 60000;
+      state.retryTimer = setTimeout(function () {
+        state.retryTimer = null;
+        if (!state.disposed) state.refresh();
+      }, delay);
+    };
     state.refresh = async function () {
       if (state.disposed) return;
       if (state.fetching) { state.again = true; return; }
@@ -34,7 +43,6 @@
         if (state.disposed) return;
         if (state.conn !== conn) {
           if (unsubscriber) { unsubscriber(); unsubscriber = null; }
-          if (state.conn && state.conn.removeEventListener) state.conn.removeEventListener('ready', ready);
           state.conn = conn;
           if (conn.addEventListener) conn.addEventListener('ready', ready);
         }
@@ -51,11 +59,22 @@
           var metadata = { views: config.views.map(function (view) {
             return { title: view.title || '', path: view.path || '', subview: view.subview === true };
           }) };
+          if (state.failed) {
+            state.failed = false;
+            state.retryCount = 0;
+            bridge.viewsRecovered(options.token);
+          }
           bridge.viewsReceived(options.token, JSON.stringify(metadata));
           reportPath();
         }
       } catch (_) {
-        if (!state.disposed) bridge.fetchFailed(options.token);
+        if (!state.disposed) {
+          state.failed = true;
+          bridge.fetchFailed(options.token);
+          scheduleRetry(state.again ? 0 : (state.retryCount || 0));
+          state.again = false;
+          state.retryCount = (state.retryCount || 0) + 1;
+        }
       } finally {
         state.fetching = false;
         if (state.again && !state.disposed) { state.again = false; Promise.resolve().then(state.refresh); }
@@ -75,6 +94,7 @@
     };
     state.cleanup = function () {
       state.disposed = true;
+      if (state.retryTimer) { clearTimeout(state.retryTimer); state.retryTimer = null; }
       if (unsubscriber) unsubscriber();
       if (state.conn && state.conn.removeEventListener) state.conn.removeEventListener('ready', ready);
       if (history.pushState === push) history.pushState = oldPush;

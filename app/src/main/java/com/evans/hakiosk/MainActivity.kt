@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private var loadedDashboardConfig = ""
     private var bridgeToken = ""
     private var bridgeFailureLogged = false
+    private var bridgeFailedAttempts = 0
     private var timersSuspended = false
     private var navigationEpoch = 0
     private var expectedPageStart = false
@@ -219,7 +220,7 @@ class MainActivity : Activity() {
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     if (!expectedPageStart && url != "about:blank") PanelDiagnostics.record(this@MainActivity, "reload: frontend/navigation")
                     expectedPageStart = false
-                    pageFailed = false; pageReady = false; bridgeToken = UUID.randomUUID().toString(); bridgeFailureLogged = false
+                    pageFailed = false; pageReady = false; bridgeToken = UUID.randomUUID().toString(); bridgeFailureLogged = false; bridgeFailedAttempts = 0
                 }
                 override fun onPageFinished(view: WebView, url: String?) {
                     if (!pageFailed && url != "about:blank") {
@@ -368,7 +369,8 @@ class MainActivity : Activity() {
                 PanelService.instance?.pagePathChanged(path)
             }
         }
-        @JavascriptInterface fun fetchFailed(token: String) { handler.post { if (validBridge(token)) logViewsFailure() } }
+        @JavascriptInterface fun fetchFailed(token: String) { handler.post { if (validBridge(token)) { bridgeFailedAttempts++; logViewsFailure() } } }
+        @JavascriptInterface fun viewsRecovered(token: String) { handler.post { if (validBridge(token)) { val n = bridgeFailedAttempts; bridgeFailedAttempts = 0; PanelLog.i("HA view fetch recovered after $n attempt(s)") } } }
     }
     private fun logViewsFailure() {
         if (!bridgeFailureLogged) { PanelLog.i("HA view fetch unavailable (login/offline/config); keeping saved options"); bridgeFailureLogged = true }
