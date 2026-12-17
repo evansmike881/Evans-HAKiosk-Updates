@@ -253,10 +253,12 @@ class MqttLogExportTest {
     }
 
     @Test fun getTailOneOverLimitCutsCorrectly() {
-        val text = "LINE1\nLINE2" + "A".repeat(16001)
+        val lines = (0 until 200).map { "Line $it: some content here" }
+        val text = lines.joinToString("\n") + "\n" + "A".repeat(16001)
         val tail = MqttLogExport.getTail(text)
-        // Should cut at the last \n before position (16001+7-16000)=8
-        val expectedCut = text.lastIndexOf('\n', 8)
+        // Should cut at the last \n before position (text.length - 16000)
+        val cutPos = text.length - 16000
+        val expectedCut = text.lastIndexOf('\n', cutPos)
         if (expectedCut >= 0) {
             val expectedStart = expectedCut + 1
             assertTrue(tail.startsWith(text.substring(expectedStart, expectedStart + 5)))

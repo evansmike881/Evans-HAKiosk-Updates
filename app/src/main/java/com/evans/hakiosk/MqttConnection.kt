@@ -112,7 +112,7 @@ class MqttConnection(private val service: PanelService) {
                 MqttAsyncClient("${if (cfg.mqttTls) "ssl" else "tcp"}://$host:${cfg.mqttPort}", "evans_hakiosk_${store.deviceId}",
                     MemoryPersistence(), AndroidPingSender(service)).also { created ->
                     client = created
-                    created.setCallback(object : MqttCallbackExtended {
+                    val cb = object : MqttCallbackExtended {
                         private fun active() = !stopped && !closing && client === created && epoch == currentEpoch
                         override fun connectComplete(reconnect: Boolean, serverURI: String?) { post {
                             if (!active()) return@post
@@ -147,7 +147,9 @@ class MqttConnection(private val service: PanelService) {
                                 service.command(topic.removePrefix("$base/").removeSuffix("/set"), message.toString())
                             }
                         }
-                    })
+                    } // end callback object
+                    transportCallback = cb
+                    created.setCallback(cb)
                 }
             }
             val options = MqttConnectOptions().apply {
@@ -179,6 +181,8 @@ class MqttConnection(private val service: PanelService) {
         cancelRetry(); handler.postDelayed(retry, delay)
         alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, reconnectIntent)
     }
+    private var transportCallback: MqttCallbackExtended? = null
+
     fun networkAvailable() { cancelRetry(); connect(); PanelLog.d("MQTT network restored; attempting connect") }
     fun publish(topic: String, payload: String, retained: Boolean = true) {
         if (closing || stopped) return
@@ -194,8 +198,8 @@ class MqttConnection(private val service: PanelService) {
         val topic = "$statePrefix/logs/dump/#"
         val topics = mutableSetOf<String>()
         val latch = CountDownLatch(1)
-        val oldCb = c.callback
         var msgCount = 0
+        val oldCb = transportCallback
         c.setCallback(object : MqttCallbackExtended {
             override fun connectComplete(reconnect: Boolean, serverURI: String?) {}
             override fun connectionLost(cause: Throwable?) {}
@@ -224,11 +228,12 @@ class MqttConnection(private val service: PanelService) {
             return 0
         } finally {
             try { c.unsubscribe(topic) } catch (_: Exception) { }
-            c.setCallback(oldCb)
+            if (oldCb != null) c.setCallback(oldCb) else transportCallback = null
         }
     }
-    fun state(key: String, value: String) { states.update(key, value)?.let { publish(key, it, true) } }
-    private fun publish(key: String, value: String, retained: Boolean = true) {
+
+    fun state(key: String, value: String) { states.update(key, value)?.let { publishState(key, it, true) } }
+    private fun publishState(key: String, value: String, retained: Boolean = true) {
         if (closing || stopped) return
         try { client?.takeIf { it.isConnected }?.publish("$base/$key", value.toByteArray(), 1, retained) }
         catch (_: Exception) { PanelLog.i("MQTT publish failed for $key") }

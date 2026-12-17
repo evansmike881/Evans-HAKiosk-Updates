@@ -65,6 +65,7 @@ object MqttDiscovery {
                 put("device_class", "timestamp")
                 put("entity_category", "diagnostic")
                 put("json_attributes_topic", lastLogExportAttrsTopic)
+                put("state_topic", "${identity.statePrefix}/last_log_export/state")
             })
         val lastExceptionAttrsTopic = "${identity.statePrefix}/last_exception/attributes"
         entity("sensor", "last_exception", "Last exception",
