@@ -4,6 +4,9 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+### Fixed
+- Log export `getTail()`: fixed empty tail attribute — was using `lastIndexOf('\n')` (kept text after last newline = usually empty line); now uses `indexOf('\n')` to drop only the partial first line and keep everything after it. Rewrote getTail tests to verify content, not just length.
+
 ## [1.0.1030315] - 2026-12-17
 
 ### Fixed

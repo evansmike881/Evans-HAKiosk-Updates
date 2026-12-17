@@ -41,3 +41,5 @@
 
 2026-12-17: released v1.0.1030269 to GitHub (https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030269)
 2026-12-17: Fixed REV-10 MQTT replay binding regression — states.replay(::publish) sent bare root topics; changed to ::publishState, added maxInflight=64 + discovery retry, regression test. check.sh passes (lint clean, all tests pass, debug build). Junk cleanup left out per reviewer request.
+2026-12-17: released v1.0.1030315 to GitHub (https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030315) - MQTT replaySession binding fix + discovery reliability
+2026-12-17: Fixed getTail() empty tail bug — lastIndexOf ? indexOf, rewrote content-aware tests; all checks pass (lint clean, 34 tests, debug build)
