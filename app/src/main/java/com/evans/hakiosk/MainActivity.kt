@@ -632,11 +632,8 @@ class MainActivity : Activity() {
                     } else null
                     val payload = SettingsExport.encrypt(cfg, pinHash, code, apkUrl)
                     handler.post {
-                        kioskStarted = false
                         settingsAuthenticated = false
-                        try { stopLockTask() } catch (_: Exception) {}
                         val intent = Intent(this@MainActivity, SettingsShareActivity::class.java).apply {
-                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             putExtra(SettingsShareActivity.EXTRA_SETUP_CODE, code)
                             putExtra(SettingsShareActivity.EXTRA_PAYLOAD, payload)
                             putExtra(SettingsShareActivity.EXTRA_APK_URL, apkUrl)

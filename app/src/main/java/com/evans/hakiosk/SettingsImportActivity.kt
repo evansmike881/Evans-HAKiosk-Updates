@@ -51,6 +51,18 @@ class SettingsImportActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        // Handle EHK1: URI from external QR scanner
+        val uriData = intent.data
+        if (uriData != null && uriData.scheme == "ehk1") {
+            payload = uriData.schemeSpecificPart
+            state = if (payload.isNotEmpty()) State.CODE_ENTRY else State.SCAN_OR_FILE
+            if (state == State.CODE_ENTRY) {
+                showCodeEntry()
+            } else {
+                showScanOrFile()
+            }
+            return
+        }
         payload = intent.getStringExtra(EXTRA_PAYLOAD) ?: ""
         state = if (payload.isNotEmpty()) State.CODE_ENTRY else State.SCAN_OR_FILE
 

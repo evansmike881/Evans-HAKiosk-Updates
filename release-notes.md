@@ -1,10 +1,9 @@
-# Evans-HAKiosk 1.0.1028082 – QR code generation fix (round 2)
+# Evans-HAKiosk 1.0.1040441 – SettingsShareActivity kiosk mode fix
 
 ## Fixes
 
-- Fix QR code crash in SettingsShareActivity: BarcodeEncoder.createBitmap() uses reflection on internal BitMatrix fields that are blocked on Android 10+; added direct BitMatrix-to-Bitmap fallback that draws modules via Canvas.drawRect().
-- Fix FileProvider paths: file_paths.xml now exposes cache/qr/ and cache/exports/ subdirectories for QR PNG and settings export files.
-- Fix saveAsFile/shareQR: files now written to exposed subdirectories instead of cache root (which had no FileProvider rule).
+- Fix SettingsShareActivity screen-pinning prompt: removed `onStop()` call to `startLockTask()` which fires the OS confirmation dialog on Fire OS in basic/admin kiosk mode, causing the app to pop back to the PIN entry page.
+- The QR code and settings share UI now stays on screen after the user dismisses the activity.
 
 ## Install
 

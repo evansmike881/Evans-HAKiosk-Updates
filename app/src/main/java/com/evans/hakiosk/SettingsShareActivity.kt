@@ -28,9 +28,20 @@ class SettingsShareActivity : Activity() {
     private var setupCode: String = ""
     private var payload: String = ""
     private var apkUrl: String? = null
+    private var isFinishingFlag = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Full-screen overlay that stays on top of the pinned kiosk screen.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+        window.decorView.setOnSystemUiVisibilityChangeListener { visibility ->
+            // Re-apply immersive if system hides bars
+            if ((visibility and View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
+                setImmersive(false)
+            }
+        }
         store = Store(this)
         setupCode = intent.getStringExtra(EXTRA_SETUP_CODE) ?: SettingsExport.generateSetupCode()
         payload = intent.getStringExtra(EXTRA_PAYLOAD) ?: ""
@@ -42,13 +53,16 @@ class SettingsShareActivity : Activity() {
             intent.getParcelableExtra("config")
         } ?: Config()
 
-        setImmersive(true)
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setImmersive(false)
+        val scroll = ScrollView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(15, 23, 32))
             gravity = Gravity.CENTER_HORIZONTAL
         }
+        scroll.addView(root)
 
         val header = TextView(this).apply {
             text = "Quick Setup – Share"
@@ -207,22 +221,15 @@ class SettingsShareActivity : Activity() {
             setOnClickListener { finish() }
         }.also { btnContainer.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
 
-        setContentView(root)
+        setContentView(scroll)
+    }
 
-        // Auto-close after 5 minutes
-        handler.postDelayed({ if (!isFinishing) finish() }, 5 * 60 * 1000L)
+    override fun onBackPressed() {
+        // Block back gesture/button — only "Done" button closes this screen
     }
 
     override fun onStop() {
         super.onStop()
-        try {
-            val ma = MainActivity.current?.get()
-            ma?.let {
-                it.kioskStarted = false
-                KioskPolicy(it).apply(it)
-                it.kioskStarted = true
-            }
-        } catch (_: Exception) {}
     }
 
     private fun createPlaceholderQR(): Bitmap {
