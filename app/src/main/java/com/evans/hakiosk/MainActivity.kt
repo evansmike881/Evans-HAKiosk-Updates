@@ -623,11 +623,19 @@ class MainActivity : Activity() {
                     val cfg = store.config ?: Config()
                     val pinHash = if (store.pin.matches(Regex("[0-9]{4,12}"))) PinHash.create(store.pin) else null
                     val code = SettingsExport.generateSetupCode()
-                    val payload = SettingsExport.encrypt(cfg, pinHash, code)
+                    val updateUrl = store.config?.updateUrl.orEmpty()
+                    val apkUrl = if (updateUrl.isNotEmpty()) {
+                        try {
+                            val u = java.net.URI(updateUrl)
+                            u.toURL().toString().replace("latest/download/latest.json", "latest/download/Evans-HAKiosk.apk")
+                        } catch (_: Exception) { null }
+                    } else null
+                    val payload = SettingsExport.encrypt(cfg, pinHash, code, apkUrl)
                     handler.post {
                         val intent = Intent(this@MainActivity, SettingsShareActivity::class.java).apply {
                             putExtra(SettingsShareActivity.EXTRA_SETUP_CODE, code)
                             putExtra(SettingsShareActivity.EXTRA_PAYLOAD, payload)
+                            putExtra(SettingsShareActivity.EXTRA_APK_URL, apkUrl)
                         }
                         startActivity(intent)
                     }

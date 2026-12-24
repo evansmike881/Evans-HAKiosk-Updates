@@ -19,6 +19,7 @@ import com.journeyapps.barcodescanner.DefaultDecoderFactory
 import com.journeyapps.barcodescanner.ViewfinderView
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 class SettingsImportActivity : Activity() {
@@ -44,6 +45,8 @@ class SettingsImportActivity : Activity() {
     private val timerHandler = Handler(Looper.getMainLooper())
     private var timerRunnable: Runnable? = null
     private var remainingSeconds = 300L
+    private var qrScanTime = 0L
+    private val MIN_SCAN_DISPLAY_MS = 3000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -509,10 +512,35 @@ class SettingsImportActivity : Activity() {
         }
         root.addView(overlay)
 
+        val hint = TextView(this).apply {
+            text = "Point camera at QR code…"
+            textSize = 16f
+            setTextColor(Color.rgb(200, 210, 220))
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(20, 30, 42))
+                cornerRadius = dp(8).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+                bottomMargin = dp(16)
+            }
+        }
+        root.addView(hint)
+
         setContentView(root)
         qrScanner = scanner
+        qrScanTime = System.currentTimeMillis()
         scanner.resume()
         scanner.decodeContinuous { result ->
+            val elapsed = System.currentTimeMillis() - qrScanTime
+            if (elapsed < MIN_SCAN_DISPLAY_MS) {
+                hint.text = "Hold steady…"
+                hint.postDelayed({
+                    if (state == State.SCAN_OR_FILE) hint.text = "Point camera at QR code…"
+                }, 2000L)
+                return@decodeContinuous
+            }
             onQRScanned(result.text)
             scanner.pause()
         }
@@ -524,10 +552,110 @@ class SettingsImportActivity : Activity() {
             return
         }
         payload = text
-        runOnUiThread {
-            qrScanner?.pause()
-            showCodeEntry()
+        val apkUrl = extractApkUrl(text)
+        if (apkUrl != null && !isAppInstalled()) {
+            runOnUiThread { showApkInstallPrompt(apkUrl) }
+        } else {
+            runOnUiThread { showCodeEntry() }
         }
+    }
+
+    private fun extractApkUrl(payload: String): String? {
+        val data = try { java.util.Base64.getUrlDecoder().decode(payload.substring(5)) } catch (_: Exception) { return null }
+        if (data.size <= 28) return null
+        val ciphertext = data.copyOfRange(28, data.size)
+        return try {
+            val key = SettingsExport.deriveKey("000000", data.copyOfRange(0, 16))
+            val iv = data.copyOfRange(16, 28)
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+            val decompressed = inflateDeflate(cipher.doFinal(ciphertext))
+            val json = org.json.JSONObject(decompressed.toString("UTF-8"))
+            val url = json.optString("apkUrl", null)
+            if (!url.isNullOrEmpty() && java.net.URI(url).scheme == "https") url else null
+        } catch (_: Exception) { null }
+    }
+
+    private fun inflateDeflate(data: ByteArray): ByteArrayOutputStream {
+        val os = ByteArrayOutputStream()
+        val `is` = java.io.ByteArrayInputStream(data)
+        val `in` = java.util.zip.InflaterInputStream(`is`).use { src ->
+            src.copyTo(os)
+        }
+        return os
+    }
+
+    private fun isAppInstalled(): Boolean {
+        return try {
+            packageManager.getPackageInfo(packageName, 0)
+            true
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
+    }
+
+    private fun showApkInstallPrompt(apkUrl: String) {
+        state = State.SCAN_OR_FILE
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(15, 23, 32))
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+
+        val header = TextView(this).apply {
+            text = "App not installed"
+            textSize = 26f
+            setTextColor(Color.rgb(255, 174, 174))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(20), dp(16), dp(12))
+        }
+        root.addView(header)
+
+        val msg = TextView(this).apply {
+            text = "This device needs the Evans-HAKiosk app before settings can be imported. Download and install the APK first, then try importing again."
+            textSize = 14f
+            setTextColor(Color.rgb(171, 188, 207))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(4), dp(16), dp(24))
+        }
+        root.addView(msg)
+
+        Button(this).apply {
+            text = "Download APK"
+            isAllCaps = false
+            textSize = 16f
+            setTextColor(Color.rgb(10, 28, 44))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(88, 181, 255))
+                cornerRadius = dp(12).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) }
+            setOnClickListener {
+                try {
+                    try { stopLockTask() } catch (_: Exception) { }
+                    startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        data = android.net.Uri.parse(apkUrl)
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                } catch (e: Exception) {
+                    PanelLog.i("APK download failed: ${e.message}")
+                    Toast.makeText(this@SettingsImportActivity, "Unable to open download link", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.also { root.addView(it) }
+
+        Button(this).apply {
+            text = "Cancel"
+            isAllCaps = false
+            textSize = 16f
+            setTextColor(Color.rgb(88, 181, 255))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(23, 34, 47))
+                cornerRadius = dp(12).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) }
+            setOnClickListener { setResult(RESULT_CANCELED); finish() }
+        }.also { root.addView(it) }
+
+        setContentView(root)
     }
 
     private fun pickFile() {

@@ -25,13 +25,13 @@ object SettingsExport {
     private val base64UrlDecoder = Base64.getUrlDecoder()
 
     /** Payload: `EHK1:<base64url(salt|iv|ciphertext)>` */
-    fun encrypt(config: Config, pinHash: String?, setupCode: String): String {
+    fun encrypt(config: Config, pinHash: String?, setupCode: String, apkUrl: String? = null): String {
         val salt = ByteArray(SALT_SIZE).also { SecureRandom().nextBytes(it) }
         val key = deriveKey(setupCode, salt)
         val iv = ByteArray(IV_SIZE).also { SecureRandom().nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_SIZE, iv))
-        val json = buildJson(config, pinHash)
+        val json = buildJson(config, pinHash, apkUrl)
         val compressed = deflate(json.toString())
         val ciphertext = cipher.doFinal(compressed)
         val payload = ByteArrayOutputStream().apply {
@@ -83,6 +83,11 @@ object SettingsExport {
         }
     }
 
+    /** Parse summary JSON without throwing (returns null on any error). */
+    fun parseSummaryAsJson(payload: String): JSONObject? {
+        return try { parseSummary(payload) } catch (_: Exception) { null }
+    }
+
     /** Generate a random 6-digit setup code. */
     fun generateSetupCode(): String {
         val secureRandom = SecureRandom()
@@ -90,7 +95,7 @@ object SettingsExport {
         return code.toString()
     }
 
-    private fun deriveKey(code: String, salt: ByteArray): ByteArray {
+    internal fun deriveKey(code: String, salt: ByteArray): ByteArray {
         require(code.length == CODE_DIGITS && code.all { it in '0'..'9' }) { "Setup code must be 6 digits" }
         val spec = PBEKeySpec(code.toCharArray(), salt, ITERATIONS, KEY_SIZE)
         return try {
@@ -100,7 +105,7 @@ object SettingsExport {
         }
     }
 
-    private fun buildJson(config: Config, pinHash: String?): JSONObject {
+    private fun buildJson(config: Config, pinHash: String?, apkUrl: String? = null): JSONObject {
         val j = JSONObject().apply {
             put("version", FORMAT_VERSION)
             put("haUrl", config.dashboard)
@@ -124,6 +129,7 @@ object SettingsExport {
             put("autoUpdate", config.autoUpdate)
             put("returnHomeSeconds", config.returnHomeSeconds)
             if (pinHash != null) put("pinHash", pinHash)
+            if (!apkUrl.isNullOrEmpty()) put("apkUrl", apkUrl)
         }
         return j
     }

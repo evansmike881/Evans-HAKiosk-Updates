@@ -20,18 +20,21 @@ class SettingsShareActivity : Activity() {
     companion object {
         const val EXTRA_SETUP_CODE = "setup_code"
         const val EXTRA_PAYLOAD = "payload"
+        const val EXTRA_APK_URL = "apk_url"
     }
 
     private lateinit var store: Store
     private var qrView: ImageView? = null
     private var setupCode: String = ""
     private var payload: String = ""
+    private var apkUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
         setupCode = intent.getStringExtra(EXTRA_SETUP_CODE) ?: SettingsExport.generateSetupCode()
         payload = intent.getStringExtra(EXTRA_PAYLOAD) ?: ""
+        apkUrl = intent.getStringExtra(EXTRA_APK_URL)
         val cfg = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra("config", Config::class.java)
         } else {
@@ -69,7 +72,8 @@ class SettingsShareActivity : Activity() {
                 .apply { topMargin = dp(12); bottomMargin = dp(16) }
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.WHITE)
-            setImageBitmap(if (payload.isEmpty()) createPlaceholderQR() else generateQR(payload))
+            val qrPayload = if (apkUrl != null && payload.isNotEmpty()) reencryptWithApkUrl(payload, setupCode, apkUrl!!) else payload
+            setImageBitmap(if (qrPayload.isEmpty()) createPlaceholderQR() else generateQR(qrPayload))
         }
         root.addView(qrView!!)
 
@@ -308,6 +312,16 @@ class SettingsShareActivity : Activity() {
 
     private fun dp(n: Int) = (resources.displayMetrics.density * n).toInt()
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun reencryptWithApkUrl(oldPayload: String, setupCode: String, newApkUrl: String): String {
+        return try {
+            val json = SettingsExport.parseSummaryAsJson(oldPayload) ?: return oldPayload
+            val cfg = Config.fromExport(json)
+            SettingsExport.encrypt(cfg, json.optString("pinHash", null), setupCode, newApkUrl)
+        } catch (_: Exception) {
+            oldPayload
+        }
+    }
 
     override fun setImmersive(showBars: Boolean) {
         val vis = if (showBars) {
