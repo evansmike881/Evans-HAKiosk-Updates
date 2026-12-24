@@ -1,24 +1,22 @@
-# Evans-HAKiosk Status
+﻿# Evans-HAKiosk Status
 
 ## Current goal
 Maintain and release Evans-HAKiosk Android app (Home Assistant wall panel).
 
 ## Done recently
-- Fixed QR overload resolution ambiguity: renamed non-null wrapper `bitMatrixToBitmap` → `bitMatrixToQR`, added null-fallback at call site in `generateQR()`
-- Fixed QR code payload format: `EHK1:` → `ehk1://` for external QR scanner compatibility
-- `SettingsImportActivity.onQRScanned()`: handles both `ehk1://` and `EHK1:` prefixes
-- Motion detection fix in `MotionService.kt`: added screen.awake check before wake
-- Release v1.0.1040557 published to GitHub
-- Commit `5541e12`: Fix QR overload ambiguity, ehk1:// prefix support, motion awake check
+- QR code easier to scan: size 280dp→500dp, EC Level L→M (15% correction), explicit 4-module quiet zone, explicit width/height hints to ZXing writer
+- Release v1.0.1040595 published to GitHub
 
 ## In progress
-- Nothing uncommitted. All changes committed in `5541e12` on `master`.
+- **Uncommitted:** `SettingsShareActivity.kt` — QR display size and error correction improvements (500dp, EC Level M, quiet zone, explicit size hints). Not yet committed or tested on device.
+- **Untracked:** `temp-release/` folder (leftover from prior release work).
 - No dev servers, emulators, or watchers running.
 
 ## Next steps
-1. Verify the debug APK installs and QR generation/scanning works on a Fire tablet
-2. Publish release v1.0.1040557 (if not already done) — confirm `latest.json` is publicly downloadable
+1. Install debug APK on Fire tablet and verify QR scans reliably at typical distances
+2. Commit and push the QR improvement changes, then create release v1.0.<newVersionCode>
 3. Run `./gradlew testDebugUnitTest lintDebug assembleRelease` for full pre-release check
 
 ## Open questions / blockers
-- None currently.
+- QR change needs on-device verification before release (scan distance, Fire OS camera autofocus).
+

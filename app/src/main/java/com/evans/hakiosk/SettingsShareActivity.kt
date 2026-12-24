@@ -83,7 +83,7 @@ class SettingsShareActivity : Activity() {
         root.addView(subtitle)
 
         qrView = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(280), dp(280))
+            layoutParams = LinearLayout.LayoutParams(dp(500), dp(500))
                 .apply { topMargin = dp(12); bottomMargin = dp(16) }
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.WHITE)
@@ -234,7 +234,8 @@ class SettingsShareActivity : Activity() {
     }
 
     private fun createPlaceholderQR(): Bitmap {
-        return Bitmap.createBitmap(dp(280), dp(280), Bitmap.Config.ARGB_8888).apply {
+        val size = dp(500)
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
             val canvas = android.graphics.Canvas(this)
             val paint = android.graphics.Paint().apply {
                 color = Color.rgb(235, 242, 250)
@@ -250,13 +251,15 @@ class SettingsShareActivity : Activity() {
         return try {
             val writer = com.google.zxing.qrcode.QRCodeWriter()
             val hints = mapOf<com.google.zxing.EncodeHintType, Any>(
-                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.L
+                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M,
+                com.google.zxing.EncodeHintType.MARGIN to 4,
             )
-            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
+            val size = dp(500)
+            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, size, size, hints)
             val encoder = BarcodeEncoder()
             val bitmap = encoder.createBitmap(bitMatrix)
-            if (bitmap.width != dp(280) || bitmap.height != dp(280)) {
-                Bitmap.createScaledBitmap(bitmap, dp(280), dp(280), true)
+            if (bitmap.width != size || bitmap.height != size) {
+                Bitmap.createScaledBitmap(bitmap, size, size, true)
             } else bitmap
         } catch (e: Exception) {
             android.util.Log.w("Evans-HAKiosk", "QR generation failed via BarcodeEncoder: ${e.message}")
@@ -268,23 +271,25 @@ class SettingsShareActivity : Activity() {
         return try {
             val writer = com.google.zxing.qrcode.QRCodeWriter()
             val hints = mapOf<com.google.zxing.EncodeHintType, Any>(
-                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.L
+                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M,
+                com.google.zxing.EncodeHintType.MARGIN to 4,
             )
-            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
-            val size = bitMatrix.width
-            val bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val size = dp(500)
+            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, size, size, hints)
+            val matrixSize = bitMatrix.width
+            val bm = Bitmap.createBitmap(matrixSize, matrixSize, Bitmap.Config.ARGB_8888)
             val canvas = android.graphics.Canvas(bm)
             val paint = android.graphics.Paint()
             paint.color = Color.BLACK
-            for (x in 0 until size) {
-                for (y in 0 until size) {
+            for (x in 0 until matrixSize) {
+                for (y in 0 until matrixSize) {
                     if (bitMatrix.get(x, y)) {
                         canvas.drawRect(x.toFloat(), y.toFloat(), (x + 1).toFloat(), (y + 1).toFloat(), paint)
                     }
                 }
             }
-            if (bm.width != dp(280) || bm.height != dp(280)) {
-                Bitmap.createScaledBitmap(bm, dp(280), dp(280), true)
+            if (bm.width != size || bm.height != size) {
+                Bitmap.createScaledBitmap(bm, size, size, true)
             } else bm
         } catch (e: Exception) {
             android.util.Log.w("Evans-HAKiosk", "QR generation failed via BitMatrix: ${e.message}")

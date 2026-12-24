@@ -58,4 +58,5 @@
 [fixed] REV-13 dashboard-bridge.js — added backoff retry (1,2,5,15,30s then 60s) on refresh failure, attaches conn ready listener as soon as conn exists (not only after success), adds viewsRecovered callback for MainActivity recovery logging; still needs device test.
 
 [open] ISSUE-8 (low) extractApkUrl uses dummy setup code '000000' to decrypt QR payload — works for URL extraction but is a known limitation; future: move apkUrl outside encrypted blob for pre-decryption access
-[fixed] SettingsShareActivity.kt overload ambiguity between generateQR and bitMatrixToBitmap (same signature) - fixed in 5541e12: renamed non-null wrapper to bitMatrixToQR, added null-fallback at generateQR call site
+ [fixed] SettingsShareActivity.kt overload ambiguity between generateQR and bitMatrixToBitmap (same signature) - fixed in 5541e12: renamed non-null wrapper to bitMatrixToQR, added null-fallback at generateQR call site
+ [open] ISSUE-9 (low) QR codes hard to scan on Fire OS tablets due to small 280dp size and low EC Level L — fixed in uncommitted SettingsShareActivity.kt: 500dp size, EC Level M, quiet zone, explicit size hints; needs on-device verification
