@@ -48,3 +48,5 @@
 2026-12-17: Robustness fixes — UpdateManager retry (3 attempts, 3s/8s backoff), connectTimeout 8s, Wi-Fi diagnostics logging; dashboard-bridge.js backoff retry (1,2,5,15,30s then 60s) + conn ready listener + viewsRecovered callback; 7 unit tests in RetryPolicyTest; check.sh passes (lint clean, 139 tests, debug build)
 
 2026-12-17: released v1.0.1030432 to GitHub (https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030432)
+
+2026-12-24: QR scanner minimum display delay (3s hold), APK URL embedding in encrypted payload, missing APK detection with install prompt, lint fix for ByteArrayOutputStream.toString minSdk

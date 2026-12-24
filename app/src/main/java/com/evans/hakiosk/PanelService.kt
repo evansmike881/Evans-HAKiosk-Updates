@@ -323,6 +323,7 @@ class PanelService : Service() {
                     idx++
                     handler.postDelayed(this, 50)
                 } else {
+                    MqttLogExport.resetExporting()
                     state("log_export_status", "complete")
                     state("log_export_last_error", "")
                     val complete = JSONObject().apply {

@@ -12,3 +12,5 @@
 2026-12-15: Added RestrictedApi to disabled lint checks alongside PrivateApi/SoonBlockedPrivateApi/BlockedPrivateApi/DiscouragedPrivateApi — MotionService.kt:111 accesses CameraSelector.getLensFacing (CameraX internal API)
 2026-12-16: Project path changed from UNC to mapped drive Z:\; core.fileMode=false in this repo; never use git reset --hard
 2026-12-16: Project moved to local disk D:\dev\Evans-HAKiosk; removed Z:/UNC gotchas from AGENTS.md; added PowerShell UTF-16 and test data line-ending gotchas
+
+2026-12-24: QR payload apkUrl stored inside encrypted JSON (not plaintext) — requires setup code to extract; extractApkUrl uses dummy code '000000' for URL-only extraction; future improvement: move apkUrl outside encrypted blob for pre-decryption access

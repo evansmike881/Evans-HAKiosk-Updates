@@ -56,3 +56,5 @@
 [fixed] REV-11 MqttLogExport.getTail() — used `lastIndexOf('\n')` keeping text after LAST newline = usually empty final line; changed to `indexOf('\n')` to drop only partial FIRST line. Tests rewritten to verify content (non-empty tail, whole-line boundary, length cap, redaction). Needs device test: re-test v1.0.1030315 log export, confirm 'Last log export' attributes.tail is non-empty.
 [fixed] REV-12 UpdateManager.check() — added retry up to 3 attempts with 3s/8s backoff for connection-level failures (UpdateHttpException status==null), lowered connectTimeout to 8s, logs Wi-Fi diagnostics per attempt; unit tests in RetryPolicyTest (7 cases). Still needs device test on flaky network.
 [fixed] REV-13 dashboard-bridge.js — added backoff retry (1,2,5,15,30s then 60s) on refresh failure, attaches conn ready listener as soon as conn exists (not only after success), adds viewsRecovered callback for MainActivity recovery logging; still needs device test.
+
+[open] ISSUE-8 (low) extractApkUrl uses dummy setup code '000000' to decrypt QR payload — works for URL extraction but is a known limitation; future: move apkUrl outside encrypted blob for pre-decryption access

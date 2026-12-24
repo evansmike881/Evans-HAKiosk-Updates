@@ -4,6 +4,12 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 
 ## [Unreleased]
 
+### Added
+- QR scanner minimum display time (3s hold) to prevent premature scan on fast-autofocus Fire OS tablets
+- APK download URL embedding in QR payload with missing APK detection and install prompt
+
+
+
 ## [1.0.1030432] - 2026-12-17
 
 ### Fixed
@@ -13,7 +19,7 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 ## [1.0.1030356] - 2026-12-17
 
 ### Fixed
-- Log export `getTail()`: fixed empty tail attribute — was using `lastIndexOf('\n')` (kept text after last newline = usually empty line); now uses `indexOf('\n')` to drop only the partial first line and keep everything after it. Rewrote getTail tests to verify content, not just length.
+- Log export `getTail()`: fixed empty tail attribute â€” was using `lastIndexOf('\n')` (kept text after last newline = usually empty line); now uses `indexOf('\n')` to drop only the partial first line and keep everything after it. Rewrote getTail tests to verify content, not just length.
 
 ## [1.0.1030315] - 2026-12-17
 

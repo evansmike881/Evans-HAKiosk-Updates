@@ -42,7 +42,8 @@ class SettingsShareActivity : Activity() {
             intent.getParcelableExtra("config")
         } ?: Config()
 
-        setImmersive(false)
+        setImmersive(true)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(15, 23, 32))
