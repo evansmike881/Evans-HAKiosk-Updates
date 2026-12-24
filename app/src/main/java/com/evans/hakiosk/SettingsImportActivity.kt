@@ -559,12 +559,13 @@ class SettingsImportActivity : Activity() {
     }
 
     private fun onQRScanned(text: String) {
-        if (!text.startsWith("EHK1:")) {
+        val rawPayload = if (text.startsWith("ehk1://")) text.substring(5) else text
+        if (!rawPayload.startsWith("EHK1:")) {
             runOnUiThread { Toast.makeText(this, "Not a valid settings QR", Toast.LENGTH_SHORT).show() }
             return
         }
-        payload = text
-        val apkUrl = extractApkUrl(text)
+        payload = rawPayload
+        val apkUrl = extractApkUrl(rawPayload)
         if (apkUrl != null && !isAppInstalled()) {
             runOnUiThread { showApkInstallPrompt(apkUrl) }
         } else {

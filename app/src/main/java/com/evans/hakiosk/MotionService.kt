@@ -101,7 +101,15 @@ class MotionService : LifecycleService() {
                             val panel = PanelService.instance
                             panel?.state("ambient_low", if (result.dark) "ON" else "OFF")
                             if (result.motion) {
-                                panel?.state("motion", "ON"); panel?.screen?.wake()
+                                panel?.state("motion", "ON")
+                                val screen = panel?.screen
+                                if (screen != null) {
+                                    if (!screen.awake) {
+                                        screen.wake()
+                                    } else {
+                                        screen.touch()
+                                    }
+                                }
                                 handler.removeCallbacks(motionOff); handler.postDelayed(motionOff, 3000)
                             }
                         }

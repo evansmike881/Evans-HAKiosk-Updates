@@ -88,7 +88,8 @@ class SettingsShareActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.WHITE)
             val qrPayload = if (apkUrl != null && payload.isNotEmpty()) reencryptWithApkUrl(payload, setupCode, apkUrl!!) else payload
-            setImageBitmap(if (qrPayload.isEmpty()) createPlaceholderQR() else generateQR(qrPayload))
+            val qrUri = toEhk1Uri(qrPayload)
+            setImageBitmap(if (qrPayload.isEmpty()) createPlaceholderQR() else generateQR(qrUri))
         }
         root.addView(qrView!!)
 
@@ -248,7 +249,10 @@ class SettingsShareActivity : Activity() {
     private fun generateQR(text: String): Bitmap {
         return try {
             val writer = com.google.zxing.qrcode.QRCodeWriter()
-            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, 0, 0)
+            val hints = mapOf<com.google.zxing.EncodeHintType, Any>(
+                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.L
+            )
+            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
             val encoder = BarcodeEncoder()
             val bitmap = encoder.createBitmap(bitMatrix)
             if (bitmap.width != dp(280) || bitmap.height != dp(280)) {
@@ -256,14 +260,17 @@ class SettingsShareActivity : Activity() {
             } else bitmap
         } catch (e: Exception) {
             android.util.Log.w("Evans-HAKiosk", "QR generation failed via BarcodeEncoder: ${e.message}")
-            bitMatrixToBitmap(text)
+            bitMatrixToBitmap(text) ?: createPlaceholderQR()
         }
     }
 
-    private fun bitMatrixToQR(text: String): Bitmap? {
+    private fun bitMatrixToBitmap(text: String): Bitmap? {
         return try {
             val writer = com.google.zxing.qrcode.QRCodeWriter()
-            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, 0, 0)
+            val hints = mapOf<com.google.zxing.EncodeHintType, Any>(
+                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.L
+            )
+            val bitMatrix = writer.encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
             val size = bitMatrix.width
             val bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = android.graphics.Canvas(bm)
@@ -285,8 +292,8 @@ class SettingsShareActivity : Activity() {
         }
     }
 
-    private fun bitMatrixToBitmap(text: String): Bitmap {
-        return bitMatrixToQR(text) ?: createPlaceholderQR()
+    private fun bitMatrixToQR(text: String): Bitmap {
+        return bitMatrixToBitmap(text) ?: createPlaceholderQR()
     }
 
     private fun saveAsFile() {
@@ -332,6 +339,12 @@ class SettingsShareActivity : Activity() {
 
     private fun dp(n: Int) = (resources.displayMetrics.density * n).toInt()
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun toEhk1Uri(payload: String): String {
+        return if (payload.startsWith("EHK1:")) {
+            "ehk1://${payload.substring(5)}"
+        } else payload
+    }
 
     private fun reencryptWithApkUrl(oldPayload: String, setupCode: String, newApkUrl: String): String {
         return try {
