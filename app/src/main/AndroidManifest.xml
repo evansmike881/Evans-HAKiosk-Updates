@@ -51,8 +51,7 @@
         <service android:name=".PanelService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".MotionService" android:exported="false" android:foregroundServiceType="camera" />
         <activity android:name=".SettingsShareActivity" android:exported="false"
-            android:screenOrientation="landscape" android:windowSoftInputMode="adjustResize"
-            android:excludeFromRecents="true" />
+            android:screenOrientation="landscape" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".SettingsImportActivity" android:exported="false"
             android:screenOrientation="landscape" android:windowSoftInputMode="adjustResize" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files"
