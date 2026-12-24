@@ -213,6 +213,18 @@ class SettingsShareActivity : Activity() {
         handler.postDelayed({ if (!isFinishing) finish() }, 5 * 60 * 1000L)
     }
 
+    override fun onStop() {
+        super.onStop()
+        try {
+            val ma = MainActivity.current?.get()
+            ma?.let {
+                it.kioskStarted = false
+                KioskPolicy(it).apply(it)
+                it.kioskStarted = true
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun createPlaceholderQR(): Bitmap {
         return Bitmap.createBitmap(dp(280), dp(280), Bitmap.Config.ARGB_8888).apply {
             val canvas = android.graphics.Canvas(this)
