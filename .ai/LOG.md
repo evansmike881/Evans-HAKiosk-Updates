@@ -50,3 +50,4 @@
 2026-12-17: released v1.0.1030432 to GitHub (https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1030432)
 
 2026-12-24: QR scanner minimum display delay (3s hold), APK URL embedding in encrypted payload, missing APK detection with install prompt, lint fix for ByteArrayOutputStream.toString minSdk
+2026-12-24: Fixed QR overload ambiguity, committed ehk1:// prefix support and motion awake check (5541e12). Build/tests/lint all passing.

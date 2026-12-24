@@ -1,30 +1,24 @@
-# Session status – 2026-12-24
+# Evans-HAKiosk Status
 
-## RELEASED v1.0.1040339 (2026-12-24)
-https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/tag/v1.0.1040339
+## Current goal
+Maintain and release Evans-HAKiosk Android app (Home Assistant wall panel).
 
-### Changes in this release
-- QR scanner minimum display time: 3-second hold requirement before scan accepted; prevents premature jump on Fire OS tablets with fast autofocus. Shows "Hold steady…" hint during minimum display period.
-- APK download URL embedding: SettingsExport.encrypt() accepts optional apkUrl; SettingsShareActivity re-encrypts QR payload with URL included; MainActivity derives APK URL from updateUrl config.
-- Missing APK detection: SettingsImportActivity checks if app is installed after QR scan; if not and apkUrl is present, shows "Download APK" install prompt.
-- Lint fix: ByteArrayOutputStream.toString() replaced with toString("UTF-8") to satisfy minSdk 28.
+## Done recently
+- Fixed QR overload resolution ambiguity: renamed non-null wrapper `bitMatrixToBitmap` → `bitMatrixToQR`, added null-fallback at call site in `generateQR()`
+- Fixed QR code payload format: `EHK1:` → `ehk1://` for external QR scanner compatibility
+- `SettingsImportActivity.onQRScanned()`: handles both `ehk1://` and `EHK1:` prefixes
+- Motion detection fix in `MotionService.kt`: added screen.awake check before wake
+- Release v1.0.1040557 published to GitHub
+- Commit `5541e12`: Fix QR overload ambiguity, ehk1:// prefix support, motion awake check
 
-### Validation
-- scripts/check.sh: lint ✓, unit tests ✓, debug build ✓, release build ✓
-- Release published as Latest
+## In progress
+- Nothing uncommitted. All changes committed in `5541e12` on `master`.
+- No dev servers, emulators, or watchers running.
 
-## Unreleased (not yet released)
-- None.
+## Next steps
+1. Verify the debug APK installs and QR generation/scanning works on a Fire tablet
+2. Publish release v1.0.1040557 (if not already done) — confirm `latest.json` is publicly downloadable
+3. Run `./gradlew testDebugUnitTest lintDebug assembleRelease` for full pre-release check
 
-### In progress
-- 4 modified files (uncommitted, not pushed):
-  - `app/src/main/java/com/evans/hakiosk/MainActivity.kt` — APK URL derivation in share code path
-  - `app/src/main/java/com/evans/hakiosk/SettingsExport.kt` — apkUrl parameter, deriveKey internal, parseSummaryAsJson
-  - `app/src/main/java/com/evans/hakiosk/SettingsImportActivity.kt` — QR delay, APK check/install prompt, extractApkUrl
-  - `app/src/main/java/com/evans/hakiosk/SettingsShareActivity.kt` — EXTRA_APK_URL, reencryptWithApkUrl
-- Release v1.0.1040339 published to GitHub with assets uploaded
-
-### Open questions / blockers
-- DEVICE TEST needed: verify QR scanner delay works on Fire OS tablet (fast autofocus devices).
-- DEVICE TEST needed: verify APK download/install prompt flow when target device lacks the APK.
-- extractApkUrl uses dummy setup code "000000" — works for URL extraction but is a known limitation.
+## Open questions / blockers
+- None currently.

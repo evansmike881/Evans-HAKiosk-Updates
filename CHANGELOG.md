@@ -8,6 +8,11 @@ Notable changes are recorded here. `release-notes.md` is the per-build input fil
 - QR scanner minimum display time (3s hold) to prevent premature scan on fast-autofocus Fire OS tablets
 - APK download URL embedding in QR payload with missing APK detection and install prompt
 
+### Fixed
+- QR payload format: ehk1:// scheme for external QR scanner compatibility; SettingsImportActivity handles both ehk1:// and EHK1: prefixes
+- Motion detection: added screen.awake check before wake in MotionService
+- QR generation overload resolution ambiguity between generateQR and bitMatrixToBitmap
+
 
 
 ## [1.0.1030432] - 2026-12-17

@@ -14,3 +14,4 @@
 2026-12-16: Project moved to local disk D:\dev\Evans-HAKiosk; removed Z:/UNC gotchas from AGENTS.md; added PowerShell UTF-16 and test data line-ending gotchas
 
 2026-12-24: QR payload apkUrl stored inside encrypted JSON (not plaintext) — requires setup code to extract; extractApkUrl uses dummy code '000000' for URL-only extraction; future improvement: move apkUrl outside encrypted blob for pre-decryption access
+2026-12-24: bitMatrixToBitmap renamed to bitMatrixToQR to resolve overload ambiguity; nullable return handled with createPlaceholderQR() fallback at generateQR call site
