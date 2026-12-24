@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evans-HAKiosk - Quick Setup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1a1a2e; color: #eee; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .container { max-width: 480px; width: 90%; padding: 2rem; background: #16213e; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; color: #0f3460; background: linear-gradient(90deg, #e94560, #0f3460); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  p { color: #aaa; margin-bottom: 1.5rem; font-size: 0.95rem; line-height: 1.5; }
+  .instructions { background: #0f3460; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; }
+  .instructions ol { padding-left: 1.2rem; }
+  .instructions li { margin-bottom: 0.5rem; font-size: 0.9rem; color: #ccc; }
+  .instructions li strong { color: #e94560; }
+  .status { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; display: none; }
+  .status.scanning { display: block; background: #1a4a2e; color: #4ade80; }
+  .status.success { display: block; background: #1a4a2e; color: #4ade80; }
+  .status.error { display: block; background: #4a1a1a; color: #f87171; }
+  .qr-area { text-align: center; margin: 1rem 0; }
+  #qr-canvas { border-radius: 8px; }
+  .code-display { background: #0a0a1a; padding: 1rem; border-radius: 8px; text-align: center; margin-bottom: 1rem; }
+  .code-display .code { font-size: 2rem; font-weight: bold; letter-spacing: 0.5rem; color: #e94560; }
+  .code-display .label { font-size: 0.8rem; color: #888; margin-top: 0.25rem; }
+  .footer { text-align: center; font-size: 0.8rem; color: #666; margin-top: 1rem; }
+  .footer a { color: #e94560; text-decoration: none; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #4ade80; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 0.5rem; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Evans-HAKiosk Quick Setup</h1>
+  <p>Transfer settings from one Evans-HAKiosk tablet to another.</p>
+
+  <div class="instructions">
+    <ol>
+      <li><strong>On the source tablet:</strong> Open Settings → Quick Setup → Share settings (QR)</li>
+      <li><strong>Scan the QR code</strong> below with the destination tablet's camera</li>
+      <li>Enter the <strong>6-digit code</strong> shown on the source tablet</li>
+      <li>Tap <strong>Apply</strong> to import the settings</li>
+    </ol>
+  </div>
+
+  <div id="status" class="status scanning">
+    <span class="spinner"></span> Waiting for QR code...
+  </div>
+
+  <div class="qr-area">
+    <canvas id="qr-canvas" width="200" height="200"></canvas>
+  </div>
+
+  <div id="code-area" class="code-display" style="display:none;">
+    <div class="code" id="setup-code">------</div>
+    <div class="label">Enter this code on the source tablet</div>
+  </div>
+
+  <div id="apk-link-area" style="display:none; margin-top:1rem;">
+    <a id="apk-link" href="#" style="display:block;width:100%;padding:0.75rem;text-align:center;background:#e94560;color:#fff;text-decoration:none;border-radius:8px;font-size:1rem;">Download Evans-HAKiosk APK first</a>
+  </div>
+
+  <div class="footer">
+    Powered by <a href="https://github.com/evansmike881/Evans-HAKiosk">Evans-HAKiosk</a>
+  </div>
+</div>
+
+<!-- QR Code library -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+
+<script>
+(function() {
+  const canvas = document.getElementById('qr-canvas');
+  const ctx = canvas.getContext('2d');
+  const statusEl = document.getElementById('status');
+  const codeArea = document.getElementById('code-area');
+  const codeEl = document.getElementById('setup-code');
+
+  // Draw placeholder QR
+  drawPlaceholder();
+
+  // Read payload from URL hash
+  function getPayloadFromHash() {
+    const hash = window.location.hash;
+    if (!hash || hash.length <= 1) return null;
+    return hash.substring(1);
+  }
+
+  // Decode base64url to bytes
+  function base64urlToBytes(b64url) {
+    let b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4 !== 0) b64 += '=';
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  // Decode bytes to string (UTF-8)
+  function bytesToString(bytes) {
+    const decoder = new TextDecoder('utf-8');
+    return decoder.decode(bytes);
+  }
+
+  // Handle payload from URL
+  function handlePayload(payload) {
+    if (!payload) return;
+
+    // Check if it's an EHK1: payload directly
+    if (payload.startsWith('EHK1:')) {
+      showCodeEntry(payload);
+      return;
+    }
+
+    // Try to decode as base64url
+    try {
+      const bytes = base64urlToBytes(payload);
+      // Check if it looks like it could be encrypted data (has salt/IV header)
+      if (bytes.length > 28) {
+        // Try to detect if it's EHK1: data that was base64url encoded
+        const asString = bytesToString(bytes);
+        if (asString.startsWith('EHK1:')) {
+          showCodeEntry(asString);
+          return;
+        }
+        // It might be the raw encrypted payload without the header
+        showCodeEntry('EHK1:' + asString);
+        return;
+      }
+    } catch (e) {
+      // Not valid base64url
+    }
+
+    // Show as raw text in case it's a setup URL body
+    statusEl.className = 'status error';
+    statusEl.innerHTML = 'Invalid payload format. Please try scanning again.';
+  }
+
+  function showCodeEntry(payload) {
+    statusEl.className = 'status success';
+    statusEl.innerHTML = '✓ Settings payload received!';
+
+    // Try to fetch the latest release to get APK download link
+    fetchLatestApk();
+
+    // For now, show the payload and let user copy it
+    // In a full implementation, this would open the app via ehk1:// URI
+    const shareBtn = document.createElement('button');
+    shareBtn.textContent = 'Open in Evans-HAKiosk';
+    shareBtn.style.cssText = 'width:100%;padding:0.75rem;margin-top:1rem;background:#e94560;color:#fff;border:none;border-radius:8px;font-size:1rem;cursor:pointer;';
+    shareBtn.onclick = function() {
+      // Try to open the app via ehk1:// URI scheme
+      window.location.href = 'ehk1://' + payload.substring(5);
+      // Fallback: copy to clipboard
+      setTimeout(() => {
+        navigator.clipboard.writeText('ehk1://' + payload.substring(5)).then(() => {
+          shareBtn.textContent = '✓ Copied to clipboard!';
+        }).catch(() => {
+          shareBtn.textContent = 'Tap again to try opening';
+        });
+      }, 1000);
+    };
+    statusEl.parentNode.insertBefore(shareBtn, statusEl.nextSibling);
+  }
+
+  function fetchLatestApk() {
+    const linkArea = document.getElementById('apk-link-area');
+    const apkLink = document.getElementById('apk-link');
+    const releasesUrl = 'https://github.com/evansmike881/Evans-HAKiosk-Updates/releases/latest/download/latest.json';
+
+    fetch(releasesUrl, { signal: AbortSignal.timeout(5000) })
+      .then(r => r.json())
+      .then(data => {
+        if (data.apkUrl) {
+          apkLink.href = data.apkUrl;
+          linkArea.style.display = 'block';
+        }
+      })
+      .catch(() => {
+        // If fetch fails, link to the releases page directly
+        apkLink.href = 'https://github.com/evansmike881/Evans-HAKiosk-Updates/releases';
+        linkArea.style.display = 'block';
+      });
+  }
+
+  function drawPlaceholder() {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 200, 200);
+    ctx.fillStyle = '#ccc';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Scan QR from', 100, 90);
+    ctx.fillText('source tablet', 100, 110);
+  }
+
+  // Check URL hash on load
+  const payload = getPayloadFromHash();
+  if (payload) handlePayload(payload);
+
+  // Also check if payload was passed as a query parameter
+  const params = new URLSearchParams(window.location.search);
+  const queryPayload = params.get('payload');
+  if (queryPayload) handlePayload(queryPayload);
+})();
+</script>
+</body>
+</html>
